@@ -13,6 +13,7 @@ public static class Program
         }
 
         PrintGrid(grid);
+        PrintConstraints(grid.Constraints);
 
         return 0;
     }
@@ -28,5 +29,11 @@ public static class Program
             }
             Console.WriteLine();
         }
+    }
+
+    private static void PrintConstraints(IEnumerable<Constraint> constraints)
+    {
+        foreach (Constraint constraint in constraints)
+            Console.WriteLine(constraint.Print());
     }
 }

@@ -27,7 +27,9 @@ public static class GridConverter
 
             int y = lineValues[0];
             int x = lineValues[1];
-            setTiles.Add(new(x, y, lineValues[2], lineValues[3]));
+            int downSum = lineValues[2];
+            int rightSum = lineValues[3];
+            setTiles.Add(new(x, y, rightSum, downSum));
         }
 
         grid = Grid.FromSetTiles(dimensions, setTiles);

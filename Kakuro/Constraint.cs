@@ -1,33 +1,40 @@
+using System.Text;
+
 namespace Kakuro;
 
-public class Constraint(int sum, IReadOnlyList<VarTile> varTiles)
+public class Constraint(int sum, IReadOnlyList<VarTile> varTiles) : IPrintable
 {
-    private readonly int _sum = sum;
-    private readonly IReadOnlyList<VarTile> _varTiles = varTiles;
+    public int Sum { get; } = sum;
+    public IReadOnlyList<VarTile> VarTiles { get; } = varTiles;
+    private List<Possibilities> AllPossibilities { get; } =
+        PossiblitiesCalculator.CalculatePossibilities(sum, varTiles.Count);
 
-    public List<TileValuePossibilities> GetPossibilities()
+    public string Print()
     {
-        static IEnumerable<List<int>> Recurse(int sum, int n, int min)
+        StringBuilder sb = new();
+
+        sb.Append(Sum);
+        sb.Append(": ");
+
+        sb.Append('[');
+        sb.AppendLine();
+
+        foreach (Possibilities possibilities in AllPossibilities)
         {
-            if (n == 1)
-            {
-                if (sum >= min)
-                    yield return [sum];
+            // Add one level of indentation for the inner lists
+            // to increase readability.
+            sb.Append('\t');
 
-                yield break;
-            }
+            sb.Append('[');
+            sb.Append(string.Join(", ", possibilities.Print()));
+            sb.Append(']');
 
-            for (int i = min; i <= sum / n; i++)
-            {
-                foreach (var rest in Recurse(sum - i, n - 1, i + 1))
-                {
-                    yield return new[] { i }.Concat(rest).ToList();
-                }
-            }
+            // Each list has it's own line.
+            sb.AppendLine();
         }
 
-        return Recurse(_sum, _varTiles.Count, 1)
-            .Select(summands => new TileValuePossibilities(summands))
-            .ToList();
+        sb.Append(']');
+
+        return sb.ToString();
     }
 }

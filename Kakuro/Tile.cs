@@ -1,5 +1,3 @@
-using kakuro;
-
 namespace Kakuro;
 
 public abstract class Tile(int x, int y) : IPrintable

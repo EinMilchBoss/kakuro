@@ -1,16 +1,27 @@
+using System.Text;
+
 namespace Kakuro;
 
-public record class TileValuePossibilities
+public record class Possibilities : IPrintable
 {
     private const int MinValue = 1;
     private const int MaxValue = 9;
+    private const ushort AllPossibilities = 0b111111111;
 
     private ushort _bits;
 
-    public TileValuePossibilities(IEnumerable<int> values)
+    public static Possibilities All() =>
+        new(AllPossibilities);
+
+    public Possibilities(IEnumerable<int> values)
     {
         foreach (var value in values)
             AddValue(value);
+    }
+
+    private Possibilities(ushort bits)
+    {
+        _bits = bits;
     }
 
     public IEnumerable<int> GetValues()
@@ -44,7 +55,7 @@ public record class TileValuePossibilities
         _bits &= (ushort)~(1 << (value - 1));
     }
 
-    public void RetainIntersection(TileValuePossibilities other)
+    public void RetainIntersection(Possibilities other)
     {
         for (int value = MinValue; value <= MaxValue; value++)
         {
@@ -58,4 +69,7 @@ public record class TileValuePossibilities
         if (value is < MinValue or > MaxValue)
             throw new ArgumentOutOfRangeException(nameof(value));
     }
+
+    public string Print() =>
+        string.Join(", ", GetValues());
 }

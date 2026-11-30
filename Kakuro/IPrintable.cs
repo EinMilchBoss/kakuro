@@ -1,4 +1,4 @@
-namespace kakuro;
+namespace Kakuro;
 
 public interface IPrintable
 {

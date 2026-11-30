@@ -22,14 +22,7 @@ public class Grid
     {
         Tile[,] tiles = CreateTiles(dimensions, setTiles);
 
-        List<Constraint> constraints = [];
-        foreach (SetTile setTile in setTiles)
-        {
-            if (setTile.RightSum != 0)
-                constraints.Add(CreateRightConstraint(tiles, dimensions, setTile));
-            if (setTile.DownSum != 0)
-                constraints.Add(CreateRightConstraint(tiles, dimensions, setTile));
-        }
+        List<Constraint> constraints = CreateConstraints(tiles, dimensions, setTiles);
 
         return new(tiles, dimensions, constraints);
     }
@@ -51,10 +44,25 @@ public class Grid
         return tiles;
     }
 
+    private static List<Constraint> CreateConstraints(Tile[,] tiles, int dimensions, IEnumerable<SetTile> setTiles)
+    {
+        List<Constraint> constraints = [];
+        foreach (SetTile setTile in setTiles)
+        {
+            Console.WriteLine($"{setTile.Y}, {setTile.X}");
+
+            if (setTile.RightSum != 0)
+                constraints.Add(CreateRightConstraint(tiles, dimensions, setTile));
+            if (setTile.DownSum != 0)
+                constraints.Add(CreateDownConstraint(tiles, dimensions, setTile));
+        }
+        return constraints;
+    }
+
     private static Constraint CreateRightConstraint(Tile[,] tiles, int dimensions, SetTile origin) =>
         CreateConstraint(
             dimensions,
-            origin,
+            origin.RightSum,
             origin.X,
             i => tiles[origin.Y, origin.X + i]
         );
@@ -62,14 +70,14 @@ public class Grid
     private static Constraint CreateDownConstraint(Tile[,] tiles, int dimensions, SetTile origin) =>
         CreateConstraint(
             dimensions,
-            origin,
+            origin.DownSum,
             origin.Y,
             i => tiles[origin.Y + i, origin.X]
         );
 
     private static Constraint CreateConstraint(
         int dimensions,
-        SetTile origin,
+        int sum,
         int originComponent,
         Func<int, Tile> advance
     )
@@ -86,6 +94,6 @@ public class Grid
             varTiles.Add(varTile);
         }
 
-        return new(origin.DownSum, varTiles);
+        return new(sum, varTiles);
     }
 }
