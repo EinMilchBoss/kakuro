@@ -1,0 +1,14 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug Kakuro",
+            "type": "coreclr",
+            "request": "launch",
+            "program": "${workspaceFolder}/Kakuro/bin/Debug/net10.0/Kakuro.dll",
+            "preLaunchTask": "build",
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        }
+    ]
+}
