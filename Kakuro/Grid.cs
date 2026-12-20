@@ -54,10 +54,10 @@ internal class Grid
         List<Constraint> constraints = [];
         foreach (Clue clue in puzzle.Clues)
         {
-            if (clue.RightSum != 0)
-                constraints.Add(CreateConstraint(tiles, puzzle, clue, ClueDirection.Right, clue.RightSum));
-            if (clue.DownSum != 0)
-                constraints.Add(CreateConstraint(tiles, puzzle, clue, ClueDirection.Down, clue.DownSum));
+            if (clue.RightSum is int rightSum)
+                constraints.Add(CreateConstraint(tiles, puzzle, clue, ClueDirection.Right, rightSum));
+            if (clue.DownSum is int downSum)
+                constraints.Add(CreateConstraint(tiles, puzzle, clue, ClueDirection.Down, downSum));
         }
         return constraints;
     }

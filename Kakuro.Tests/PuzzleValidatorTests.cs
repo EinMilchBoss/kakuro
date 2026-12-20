@@ -8,9 +8,9 @@ public class PuzzleValidatorTests
         // Arrange
         PuzzleDefinition puzzle = new(5, 5,
         [
-            new(new(0, 0), 0, 0), new(new(0, 1), 0, 0), new(new(0, 2), 0, 0), new(new(0, 3), 19, 0), new(new(0, 4), 21, 0),
-            new(new(1, 0), 0, 0), new(new(1, 1), 13, 0), new(new(1, 2), 11, 16),
-            new(new(2, 0), 0, 10), new(new(3, 0), 0, 21), new(new(4, 0), 0, 17), new(new(4, 3), 0, 0), new(new(4, 4), 0, 0),
+            new(new(0, 0), null, null), new(new(0, 1), null, null), new(new(0, 2), null, null), new(new(0, 3), 19, null), new(new(0, 4), 21, null),
+            new(new(1, 0), null, null), new(new(1, 1), 13, null), new(new(1, 2), 11, 16),
+            new(new(2, 0), null, 10), new(new(3, 0), null, 21), new(new(4, 0), null, 17), new(new(4, 3), null, null), new(new(4, 4), null, null),
         ]);
 
         // Act
@@ -40,7 +40,7 @@ public class PuzzleValidatorTests
     public void Validate_ClueOutsideOfGrid_ReportsErrorAtTheClue()
     {
         // Act
-        var issues = PuzzleValidator.Validate(new PuzzleDefinition(5, 7, [new(new(5, 0), 0, 0), new(new(0, 7), 0, 0)]));
+        var issues = PuzzleValidator.Validate(new PuzzleDefinition(5, 7, [new(new(5, 0), null, null), new(new(0, 7), null, null)]));
 
         // Assert
         var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
@@ -51,7 +51,7 @@ public class PuzzleValidatorTests
     public void Validate_TwoCluesAtTheSamePosition_ReportsError()
     {
         // Act
-        var issues = PuzzleValidator.Validate(new PuzzleDefinition(5, 5, [new(new(0, 0), 0, 0), new(new(0, 0), 0, 0)]));
+        var issues = PuzzleValidator.Validate(new PuzzleDefinition(5, 5, [new(new(0, 0), null, null), new(new(0, 0), null, null)]));
 
         // Assert
         var error = Assert.Single(issues, i => i.Severity == IssueSeverity.Error);
@@ -62,7 +62,7 @@ public class PuzzleValidatorTests
     public void Validate_SumWithoutTiles_ReportsErrorWithDirection()
     {
         // Act
-        var issues = PuzzleValidator.Validate(new PuzzleDefinition(5, 5, [new(new(0, 4), 0, 5), new(new(4, 0), 5, 0)]));
+        var issues = PuzzleValidator.Validate(new PuzzleDefinition(5, 5, [new(new(0, 4), null, 5), new(new(4, 0), 5, null)]));
 
         // Assert
         var errors = issues.Where(i => i.Severity == IssueSeverity.Error).ToList();
@@ -72,12 +72,13 @@ public class PuzzleValidatorTests
     }
 
     [Theory]
+    [InlineData(5, 5, 0)] // A sum of 0 is not "no sum", that is null.
     [InlineData(5, 5, 45)] // Four tiles can't add up to 45.
     [InlineData(11, 5, 50)] // Ten tiles need ten different digits.
     public void Validate_SumNotReachable_ReportsErrorAtTheClue(int rows, int columns, int sum)
     {
         // Act
-        var issues = PuzzleValidator.Validate(new PuzzleDefinition(rows, columns, [new(new(0, 0), sum, 0)]));
+        var issues = PuzzleValidator.Validate(new PuzzleDefinition(rows, columns, [new(new(0, 0), sum, null)]));
 
         // Assert
         var error = Assert.Single(issues, i => i.Severity == IssueSeverity.Error);
@@ -88,7 +89,7 @@ public class PuzzleValidatorTests
     public void Validate_TileInNoSum_ReportsWarningOnlyForThatTile()
     {
         // Arrange: the down sum covers column 0, so only the other tiles are uncovered.
-        PuzzleDefinition puzzle = new(5, 5, [new(new(0, 0), 10, 0)]);
+        PuzzleDefinition puzzle = new(5, 5, [new(new(0, 0), 10, null)]);
 
         // Act
         var issues = PuzzleValidator.Validate(puzzle);

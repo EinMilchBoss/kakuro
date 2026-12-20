@@ -118,6 +118,19 @@ public class PuzzleFileTests
     }
 
     [Fact]
+    public void Parse_SumOfZero_MeansNoSum()
+    {
+        // Act
+        var result = PuzzleFile.Parse("5\n0,0,0,0\n0,1,14,0\n1,0,0,20\n");
+
+        // Assert
+        Assert.True(result.IsSuccess, string.Join(Environment.NewLine, result.Problems));
+        Assert.Equal(new Clue(new Position(0, 0), null, null), result.Puzzle!.Clues[0]);
+        Assert.Equal(new Clue(new Position(0, 1), 14, null), result.Puzzle.Clues[1]);
+        Assert.Equal(new Clue(new Position(1, 0), null, 20), result.Puzzle.Clues[2]);
+    }
+
+    [Fact]
     public void Parse_InvalidDimensionAfterComments_ReportsLineNumberOfDimension()
     {
         // Act
@@ -190,7 +203,7 @@ public class PuzzleFileTests
     public void Serialize_Puzzle_WritesSizeAndSortedClues()
     {
         // Arrange
-        PuzzleDefinition puzzle = new(5, 7, [new(new(1, 0), 0, 21), new(new(0, 6), 12, 0), new(new(0, 0), 0, 0)]);
+        PuzzleDefinition puzzle = new(5, 7, [new(new(1, 0), null, 21), new(new(0, 6), 12, null), new(new(0, 0), null, null)]);
 
         // Act
         string text = PuzzleFile.Serialize(puzzle);

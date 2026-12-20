@@ -162,7 +162,7 @@ public class SolverTests
     public void Solve_InvalidPuzzle_Throws()
     {
         // Arrange: four tiles can't add up to 45.
-        PuzzleDefinition puzzle = new(5, 5, [new(new(0, 0), 45, 0)]);
+        PuzzleDefinition puzzle = new(5, 5, [new(new(0, 0), 45, null)]);
 
         // Act & Assert
         Assert.Throws<ArgumentException>(() => KakuroSolver.Solve(puzzle));
@@ -190,9 +190,9 @@ public class SolverTests
             AssertRunHolds(clue.DownSum, clue.Position, rowStep: 1, columnStep: 0);
         }
 
-        void AssertRunHolds(int sum, Position origin, int rowStep, int columnStep)
+        void AssertRunHolds(int? sum, Position origin, int rowStep, int columnStep)
         {
-            if (sum == 0)
+            if (sum is null)
                 return;
 
             List<int> values = [];
@@ -204,7 +204,7 @@ public class SolverTests
                 position = new(position.Row + rowStep, position.Column + columnStep);
             }
 
-            Assert.Equal(sum, values.Sum());
+            Assert.Equal(sum.Value, values.Sum());
             Assert.Equal(values.Count, values.Distinct().Count());
         }
     }

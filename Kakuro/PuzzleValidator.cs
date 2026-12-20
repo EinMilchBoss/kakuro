@@ -25,10 +25,10 @@ public static class PuzzleValidator
         HashSet<Position> coveredCells = [];
         foreach (Clue clue in clues)
         {
-            if (clue.RightSum != 0)
-                ValidateRun(puzzle, clue, ClueDirection.Right, clue.RightSum, blackCells, coveredCells, issues);
-            if (clue.DownSum != 0)
-                ValidateRun(puzzle, clue, ClueDirection.Down, clue.DownSum, blackCells, coveredCells, issues);
+            if (clue.RightSum is int rightSum)
+                ValidateRun(puzzle, clue, ClueDirection.Right, rightSum, blackCells, coveredCells, issues);
+            if (clue.DownSum is int downSum)
+                ValidateRun(puzzle, clue, ClueDirection.Down, downSum, blackCells, coveredCells, issues);
         }
 
         AddUncoveredCellWarnings(puzzle, blackCells, coveredCells, issues);

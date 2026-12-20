@@ -103,7 +103,7 @@ public class MainViewModelTests
     }
 
     [Fact]
-    public void ToPuzzle_BlackCellsBecomeCluesWithMissingSumsAsZero()
+    public void ToPuzzle_BlackCellsBecomeCluesWithMissingSumsAsNull()
     {
         // Arrange
         MainViewModel viewModel = new();
@@ -119,7 +119,7 @@ public class MainViewModelTests
         Assert.Equal((5, 5), (puzzle.Rows, puzzle.Columns));
         Assert.Equal(10, puzzle.Clues.Count);
         Assert.Contains(new Clue(new Position(1, 2), 11, 16), puzzle.Clues);
-        Assert.Contains(new Clue(new Position(0, 0), 0, 0), puzzle.Clues);
+        Assert.Contains(new Clue(new Position(0, 0), null, null), puzzle.Clues);
         Assert.DoesNotContain(puzzle.Clues, clue => clue.Position == new Position(2, 2));
     }
 
@@ -146,7 +146,7 @@ public class MainViewModelTests
         // Arrange
         MainViewModel viewModel = new();
         viewModel.SelectedCell = viewModel.Cells[0];
-        PuzzleDefinition puzzle = new(5, 7, [new(new(0, 0), 0, 0), new(new(0, 6), 12, 0), new(new(1, 0), 0, 21)]);
+        PuzzleDefinition puzzle = new(5, 7, [new(new(0, 0), null, null), new(new(0, 6), 12, null), new(new(1, 0), null, 21)]);
 
         // Act
         viewModel.Load(puzzle);

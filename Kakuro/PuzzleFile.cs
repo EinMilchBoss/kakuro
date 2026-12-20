@@ -63,6 +63,7 @@ public static class PuzzleFile
     /// <summary>
     /// Writes the size as "rows,columns" and then every clue, sorted by row and column.
     /// Clues without sums are written as well, because every position that is not listed is a white cell.
+    /// A missing sum is written as 0.
     /// The puzzle is written as it is, without validating it.
     /// </summary>
     public static string Serialize(PuzzleDefinition puzzle)
@@ -74,7 +75,7 @@ public static class PuzzleFile
             .OrderBy(clue => clue.Position.Row)
             .ThenBy(clue => clue.Position.Column);
         foreach (Clue clue in sortedClues)
-            sb.AppendLine(CultureInfo.InvariantCulture, $"{clue.Position.Row},{clue.Position.Column},{clue.DownSum},{clue.RightSum}");
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{clue.Position.Row},{clue.Position.Column},{clue.DownSum ?? 0},{clue.RightSum ?? 0}");
 
         return sb.ToString();
     }
@@ -115,8 +116,11 @@ public static class PuzzleFile
             return false;
         }
 
-        clue = new Clue(new Position(y, x), downSum, rightSum);
+        clue = new Clue(new Position(y, x), ToSum(downSum), ToSum(rightSum));
         return true;
+
+        // The file format uses 0 for a missing sum.
+        static int? ToSum(int value) => value == 0 ? null : value;
     }
 
     /// <summary>

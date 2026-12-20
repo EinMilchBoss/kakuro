@@ -76,7 +76,7 @@ There is **no solution file** and **no README** yet.
 
 ### 3.2 Terminology and traps
 
-- **Black cell / clue cell** = `SetTile` (has `DownSum` and `RightSum`; `0` means "no clue").
+- **Black cell / clue cell** = `SetTile` (has `DownSum` and `RightSum`; `null` means "no clue", the file format uses `0`).
   A `SetTile` with both sums `0` is a plain black cell.
 - **White cell / fill-in cell** = `VarTile` (holds `Possibilities`; `Value` is non-null when exactly one digit is left).
 - **Run / constraint** = `Constraint(sum, varTiles)`: consecutive white cells to the right of
@@ -142,8 +142,8 @@ public static class PuzzleLimits { public const int MinSize = 5; public const in
 // A cell of the grid, 0-based.
 public readonly record struct Position(int Row, int Column);
 
-// A black cell. A sum of 0 means "no clue in that direction".
-public sealed record Clue(Position Position, int DownSum, int RightSum);   // e.g. new Clue(new(0, 1), 14, 0)
+// A black cell. A sum of null means "no clue in that direction" (only the .kkr file format uses 0 for that).
+public sealed record Clue(Position Position, int? DownSum, int? RightSum);   // e.g. new Clue(new(0, 1), 14, null)
 
 public sealed record PuzzleDefinition(int Rows, int Columns, IReadOnlyList<Clue> Clues);
 // Every cell that is not a Clue is a white cell.
@@ -440,3 +440,4 @@ Append a line per finished step or notable decision (date, step id, note).
 - 2026-12-20 – Step 2.7 done: `Grid`, `Tile`, `SetTile`, `VarTile`, `Possibilities`, `Constraint`, `PossiblitiesCalculator` and `Solver` are `internal`; the tests only use the public API (no `InternalsVisibleTo`). 48 tests passing. **Phase 2 is complete.** Working rule from the maintainer: make all file changes with the edit/create tools so they are visible as diffs in the IDE (no scripted rewrites with sed/python).
 - 2026-12-20 – Phase 3 done (3.1–3.3): `Kakuro.Ui` created with `dotnet new avalonia.mvvm -f net10.0 -m CommunityToolkit` (Avalonia 12.2.2, `Avalonia.Themes.Fluent2`, CommunityToolkit.Mvvm 8.4.2, `AvaloniaUI.DiagnosticsSupport` in Debug only), `ProjectReference` to `Kakuro`, compiled bindings on, added to `Kakuro.slnx`; launch config "Debug Kakuro.Ui" added. Template notes: it uses C# partial properties (`[ObservableProperty] public partial string X { get; set; }`), a reflection-based `ViewLocator` (not trim-friendly, see phase 7) and has no `ImplicitUsings`. `MainWindow` has a temporary "Solve sample" button + `MainViewModel.SolveSample` that solves the 5×5 sample; phase 4/5 replace it. Build: 0 warnings; 48 tests passing; the app starts without errors (the click on the button was **not** verified visually by the assistant).
 - 2026-12-20 – Step 4.1 done: new project `Kakuro.Ui.Tests` (xUnit, references `Kakuro` and `Kakuro.Ui`, in `Kakuro.slnx`); `ImplicitUsings` enabled in `Kakuro.Ui`. `CellViewModel(row, column, isBlack, downSum, rightSum)` with observable `IsBlack`/`DownSum`/`RightSum`/`Value`/`IsSelected` (sums are kept when a cell becomes white). `MainViewModel`: `Rows`/`Columns` (setters call `Resize`, clamped to `PuzzleLimits`, the bound control is re-notified even if the size is unchanged), `Cells` (`IReadOnlyList`, replaced as a whole on resize/load instead of an `ObservableCollection`, so the view reacts to the `Cells` notification), `SelectedCell`, `ToPuzzle()`, `Load(PuzzleDefinition)`, `ClearSolution()`. Editing `IsBlack`/`DownSum`/`RightSum` and resizing clear the solution; setting `Value` does not. Deviation from the 4.1 text: `HasError`/`ErrorMessage` are added in step 4.4 where they are used. The temporary `Result`/`SolveSample` stay in `MainViewModel` until step 4.2 replaces the window. 15 new tests, 63 in total passing.
+- 2026-12-21 – `Clue.DownSum`/`Clue.RightSum` are now `int?` (`null` = no clue) instead of `0`; `0` only exists in the `.kkr` file format: `PuzzleFile.Parse` maps `0` to `null`, `Serialize` writes `null` as `0`. A `0` passed through the API is a validation error ("can't be reached"). `SetTile` takes `int?` sums too. The UI mapping (`?? 0`, `ToSum`) is gone. New tests: `Parse_SumOfZero_MeansNoSum` and a zero-sum case in `PuzzleValidatorTests`. 65 tests passing (50 library + 15 UI).

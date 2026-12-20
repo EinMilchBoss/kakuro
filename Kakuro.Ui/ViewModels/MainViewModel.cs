@@ -105,7 +105,7 @@ public partial class MainViewModel : ViewModelBase
     {
         List<Clue> clues = Cells
             .Where(cell => cell.IsBlack)
-            .Select(cell => new Clue(new Position(cell.Row, cell.Column), cell.DownSum ?? 0, cell.RightSum ?? 0))
+            .Select(cell => new Clue(new Position(cell.Row, cell.Column), cell.DownSum, cell.RightSum))
             .ToList();
 
         return new PuzzleDefinition(_rows, _columns, clues);
@@ -128,7 +128,7 @@ public partial class MainViewModel : ViewModelBase
             for (int column = 0; column < puzzle.Columns; column++)
             {
                 cells.Add(clues.TryGetValue(new Position(row, column), out Clue? clue)
-                    ? CreateCell(row, column, isBlack: true, ToSum(clue.DownSum), ToSum(clue.RightSum))
+                    ? CreateCell(row, column, isBlack: true, clue.DownSum, clue.RightSum)
                     : CreateCell(row, column));
             }
         }
@@ -141,8 +141,6 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(Cells));
         OnPropertyChanged(nameof(Rows));
         OnPropertyChanged(nameof(Columns));
-
-        static int? ToSum(int sum) => sum == 0 ? null : sum;
     }
 
     /// <summary>
@@ -179,9 +177,9 @@ public partial class MainViewModel : ViewModelBase
     {
         PuzzleDefinition puzzle = new(5, 5,
         [
-            new(new(0, 0), 0, 0), new(new(0, 1), 0, 0), new(new(0, 2), 0, 0), new(new(0, 3), 19, 0), new(new(0, 4), 21, 0),
-            new(new(1, 0), 0, 0), new(new(1, 1), 13, 0), new(new(1, 2), 11, 16),
-            new(new(2, 0), 0, 10), new(new(3, 0), 0, 21), new(new(4, 0), 0, 17), new(new(4, 3), 0, 0), new(new(4, 4), 0, 0),
+            new(new(0, 0), null, null), new(new(0, 1), null, null), new(new(0, 2), null, null), new(new(0, 3), 19, null), new(new(0, 4), 21, null),
+            new(new(1, 0), null, null), new(new(1, 1), 13, null), new(new(1, 2), 11, 16),
+            new(new(2, 0), null, 10), new(new(3, 0), null, 21), new(new(4, 0), null, 17), new(new(4, 3), null, null), new(new(4, 4), null, null),
         ]);
 
         SolveResult result = KakuroSolver.Solve(puzzle);

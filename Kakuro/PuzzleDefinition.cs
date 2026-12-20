@@ -6,9 +6,9 @@ namespace Kakuro;
 public readonly record struct Position(int Row, int Column);
 
 /// <summary>
-/// A black cell. A sum of 0 means there is no clue in that direction.
+/// A black cell. A sum of null means there is no clue in that direction.
 /// </summary>
-public sealed record Clue(Position Position, int DownSum, int RightSum);
+public sealed record Clue(Position Position, int? DownSum, int? RightSum);
 
 /// <summary>
 /// Every cell that is not listed as a clue is a white cell.
