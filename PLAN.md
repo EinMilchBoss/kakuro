@@ -271,7 +271,7 @@ Do these in order; keep tests green. Rewrite the existing tests to the new API a
   Rewrite `SolverTests` to go through `PuzzleFile.Parse` → `KakuroSolver.Solve` → `result[row, column]`
   (the expected `int?[,]` in the current `Solve_UniquePuzzle_FindsTheOnlySolution` stays valid).
   *Done when:* the three existing solver scenarios (unique, several solutions, unsolvable) pass through the public API.
-- [ ] **2.5 Cancellation.** Pass the `CancellationToken` into the solver; call `ThrowIfCancellationRequested()` in
+- [x] **2.5 Cancellation.** Pass the `CancellationToken` into the solver; call `ThrowIfCancellationRequested()` in
   the guess loop and once per propagation pass. Test with an already-cancelled token
   (`Assert.Throws<OperationCanceledException>`).
   *Done when:* the test passes and normal solves are unaffected.
@@ -434,3 +434,4 @@ Append a line per finished step or notable decision (date, step id, note).
 - 2026-12-20 – `Clue` is now `Clue(Position Position, int DownSum, int RightSum)` (no convenience constructor; call sites use `new(new(row, column), downSum, rightSum)`); there are no separate `Row`/`Column` properties (single source of truth for the location). 37 tests passing.
 - 2026-12-20 – Step 2.3 done: `PuzzleFile.Serialize` writes `ROWS,COLUMNS` and all clues (sorted by row, column, invariant culture, `\n` line ends, no validation). Tests: exact output and parse → serialize → parse round trip for `5x5-unique`, `rectangular-5x7`, `rectangular-7x5`. 41 tests passing.
 - 2026-12-20 – Step 2.4 done: `KakuroSolver.Solve(PuzzleDefinition)` (validates, throws `ArgumentException` on errors, builds the `Grid`, runs the old `Solver`) returns the immutable `SolveResult` (`Status`, `Rows`, `Columns`, indexer). `SolverTests` now only use the public API (`PuzzleFile.Parse` → `KakuroSolver.Solve` → `result[row, column]`). `SolveOptions`/cancellation come in 2.5/2.6. 42 tests passing.
+- 2026-12-20 – Step 2.5 done: `Solver.Solve(CancellationToken)` checks the token once per guess-loop iteration and once per propagation pass; `KakuroSolver.Solve(puzzle, cancellationToken = default)` throws `OperationCanceledException`. Test with an already-cancelled token. Step 2.6 inserts `SolveOptions? options` before the token (as in section 4.2), so callers passing a token positionally must be adapted then. 43 tests passing.

@@ -88,6 +88,18 @@ public class SolverTests
     }
 
     [Fact]
+    public void Solve_CancelledToken_ThrowsOperationCanceledException()
+    {
+        // Arrange
+        PuzzleDefinition puzzle = LoadPuzzle("5x5-unique.kkr");
+        using CancellationTokenSource cancellation = new();
+        cancellation.Cancel();
+
+        // Act & Assert
+        Assert.Throws<OperationCanceledException>(() => KakuroSolver.Solve(puzzle, cancellation.Token));
+    }
+
+    [Fact]
     public void Solve_InvalidPuzzle_Throws()
     {
         // Arrange: four tiles can't add up to 45.

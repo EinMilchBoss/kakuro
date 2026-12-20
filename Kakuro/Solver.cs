@@ -17,17 +17,20 @@ public class Solver(Grid grid)
     /// Solves the grid by narrowing down tiles and guessing when stuck.
     /// Returns true if every tile has a value afterwards, false if the puzzle has no solution.
     /// </summary>
-    public bool Solve()
+    /// <exception cref="OperationCanceledException">The token was cancelled. The tiles are left partially solved.</exception>
+    public bool Solve(CancellationToken cancellationToken = default)
     {
         // Solve as much as possible by constraint propagation.
         // If a contradiction was found, the puzzle canot be solved.
-        if (!Propagate())
+        if (!Propagate(cancellationToken))
             return false;
 
         // Each entry is a guess we are currently trying, the last one is the newest.
         Stack<Guess> guesses = [];
         while (true)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             // If there are no open tiles left, we solved everything and are done.
             // Else, we pick the next var tile with the least amount of possibilities,
             // guess a value for it, and try to continue.
@@ -41,7 +44,7 @@ public class Solver(Grid grid)
             guesses.Push(new Guess(tile, new Queue<int>(tile.Possibilities.GetValues()), SaveState()));
 
             // If all digits of the newest guess fail, it was a wrong guess earlier on: go back one guess.
-            while (!TryNextDigit(guesses.Peek()))
+            while (!TryNextDigit(guesses.Peek(), cancellationToken))
             {
                 RestoreState(guesses.Pop().SavedState);
 
@@ -56,7 +59,7 @@ public class Solver(Grid grid)
     /// <summary>
     /// Tries the remaining digits of the guess until one does not lead to a contradiction.
     /// </summary>
-    private bool TryNextDigit(Guess guess)
+    private bool TryNextDigit(Guess guess, CancellationToken cancellationToken)
     {
         while (guess.DigitsToTry.Count > 0)
         {
@@ -65,7 +68,7 @@ public class Solver(Grid grid)
             int digit = guess.DigitsToTry.Dequeue();
             guess.Tile.Possibilities = new Possibilities([digit]);
 
-            if (Propagate())
+            if (Propagate(cancellationToken))
                 return true;
         }
 
@@ -76,11 +79,13 @@ public class Solver(Grid grid)
     /// Repeats the constraint pass until nothing changes anymore.
     /// Returns false if a contradiction was found.
     /// </summary>
-    private bool Propagate()
+    private bool Propagate(CancellationToken cancellationToken)
     {
         bool progress;
         do
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             progress = false;
             foreach (var constraint in _grid.Constraints)
             {

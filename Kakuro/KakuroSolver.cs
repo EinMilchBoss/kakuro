@@ -7,7 +7,8 @@ public static class KakuroSolver
     /// with different digits. If there are several solutions, one of them is returned.
     /// </summary>
     /// <exception cref="ArgumentException">The puzzle has errors, see <see cref="PuzzleValidator"/>.</exception>
-    public static SolveResult Solve(PuzzleDefinition puzzle)
+    /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+    public static SolveResult Solve(PuzzleDefinition puzzle, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(puzzle);
 
@@ -20,7 +21,7 @@ public static class KakuroSolver
 
         Grid grid = Grid.FromPuzzle(puzzle);
 
-        return new Solver(grid).Solve()
+        return new Solver(grid).Solve(cancellationToken)
             ? SolveResult.Solved(grid)
             : SolveResult.NoSolution(puzzle.Rows, puzzle.Columns);
     }
