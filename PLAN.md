@@ -82,8 +82,8 @@ There is **no solution file** and **no README** yet.
 - **Run / constraint** = `Constraint(sum, varTiles)`: consecutive white cells to the right of
   (or below) a clue cell, ending at a black cell or the grid border. Digits in a run are unique and add up to `sum`.
 - Coordinates: `y` = row, `x` = column, both 0-based. `grid[y, x]` indexer.
-- **Argument-order trap:** the `.kkr` clue line is `y,x,downSum,rightSum`, but the
-  constructor is `SetTile(x, y, rightSum, downSum)`.
+- **Argument-order trap (fixed in step 2.2 follow-up):** the `.kkr` clue line is `y,x,downSum,rightSum`, but the constructor
+  used to be `SetTile(x, y, rightSum, downSum)`. It is now `SetTile(row, column, downSum, rightSum)`.
 - Every position **not** listed in a `.kkr` file is a white cell. Black cells without
   clues must be listed explicitly (`0,0,0,0`).
 - `Solver` mutates the `VarTile`s of the `Grid` it was given and returns only `bool`
@@ -139,8 +139,11 @@ namespace Kakuro;
 
 public static class PuzzleLimits { public const int MinSize = 5; public const int MaxSize = 30; } // per axis
 
-// A black cell. Row/Column 0-based. A sum of 0 means "no clue in that direction".
-public sealed record Clue(int Row, int Column, int DownSum, int RightSum);
+// A cell of the grid, 0-based.
+public readonly record struct Position(int Row, int Column);
+
+// A black cell. A sum of 0 means "no clue in that direction".
+public sealed record Clue(Position Position, int DownSum, int RightSum);   // e.g. new Clue(new(0, 1), 14, 0)
 
 public sealed record PuzzleDefinition(int Rows, int Columns, IReadOnlyList<Clue> Clues);
 // Every cell that is not a Clue is a white cell.
@@ -148,7 +151,7 @@ public sealed record PuzzleDefinition(int Rows, int Columns, IReadOnlyList<Clue>
 public enum IssueSeverity { Error, Warning }
 public enum ClueDirection { Down, Right }
 public sealed record PuzzleIssue(
-    IssueSeverity Severity, int? Row, int? Column, ClueDirection? Direction, string Message);
+    IssueSeverity Severity, string Message, Position? Position = null, ClueDirection? Direction = null);
 
 public static class PuzzleValidator
 {
@@ -368,6 +371,10 @@ Put logic in view models so it can be tested without a UI. File dialogs and othe
 
 - C#: file-scoped namespaces, primary constructors where already used, collection expressions (`[]`), nullable enabled,
   implicit usings. Comments explain the *why* in plain English and are sparse (see `Solver.cs` for the existing style).
+- Documentation comments describe what a type or method does and what it expects. They never mention who calls or uses it
+  (the caller knows the callee, not the other way around).
+- Naming: coordinates are always `Row, Column` in that order (parameters, properties, tuples, `Position`); sums are always
+  `DownSum, RightSum`. Nullable optional arguments go last with a `null` default.
 - Tests: xUnit 2.9.3, `[Fact]`/`[Theory]`, `// Arrange` `// Act` `// Assert` blocks, names like
   `Method_Scenario_Expectation`. `.kkr` fixtures live in `Kakuro.Tests/TestData/<Area>/` and are copied to the output directory
   (`<None Include="TestData\**\*.kkr" CopyToOutputDirectory="PreserveNewest" />`).
@@ -422,3 +429,6 @@ Append a line per finished step or notable decision (date, step id, note).
 - 2026-12-20 – Phase 1 done (steps 1.1–1.5): csproj renamed to `Kakuro.csproj`, both projects on `net10.0`, CLI removed, `Kakuro.slnx` added, VS Code tasks updated (`launch.json` now has no configurations until phase 3). `dotnet build`/`dotnet test` at the root: 19 passed.
 - 2026-12-20 – Step 2.1 done: `Grid` has `Rows`/`Columns`, `GridConverter` accepts `N` or `ROWS,COLUMNS` (5–30 per axis, `PuzzleLimits`), rectangular fixtures + tests added (`rectangular-*.kkr`, `size-*.kkr`). 26 tests passing. `GridConverter.TryParseSize` is the place to adapt when step 2.2 moves parsing into `PuzzleFile`.
 - 2026-12-20 – Step 2.2 done: added `PuzzleDefinition`/`Clue`/`PuzzleIssue`, `PuzzleValidator` (rules 1–6), `PuzzleFile.Parse(string)` (replaces `GridConverter`/`GridConversionResult`), shared run detection in `Runs` (used by `Grid.FromPuzzle` and the validator). `GridConverterTests` → `PuzzleFileTests`, fixtures moved to `TestData/PuzzleFile/`, new `PuzzleValidatorTests`. 37 tests passing. Types are still `public`; step 2.7 locks them down. `Serialize` comes in 2.3.
+- 2026-12-20 – Follow-up to 2.2: added `Position` (`readonly record struct`) and `Clue.Position`; `PuzzleIssue` is now `(Severity, Message, Position? = null, Direction? = null)`; `Runs.Find` returns `List<Position>`; `Tile`/`SetTile`/`VarTile`/`Grid` use `Row, Column` (properties `Row`/`Column` instead of `X`/`Y`) and `SetTile` takes `(row, column, downSum, rightSum)`. 37 tests passing.
+- 2026-12-20 – Tooling note: after renaming `kakuro.csproj` (via `Kakuro.tmp.csproj`) the C# Dev Kit workspace stopped loading the `Kakuro` project (see `C# Dev Kit.log`: "Failed to sync solution for delete of Kakuro.tmp.csproj"), which showed up as false red squiggles in the test project. Fix: "Developer: Reload Window" in VS Code. The CLI build/tests were never affected.
+- 2026-12-20 – `Clue` is now `Clue(Position Position, int DownSum, int RightSum)` (no convenience constructor; call sites use `new(new(row, column), downSum, rightSum)`); there are no separate `Row`/`Column` properties (single source of truth for the location). 37 tests passing.

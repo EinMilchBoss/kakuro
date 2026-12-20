@@ -1,32 +1,28 @@
 namespace Kakuro;
 
-/// <summary>
-/// Finds the white cells a clue applies to. 
-/// </summary>
 internal static class Runs
 {
     /// <summary>
+    /// Finds the positions of the white cells a clue applies to in the given direction.
     /// The run starts next to the clue and ends at a black cell or the border of the grid.
     /// </summary>
-    public static List<(int Row, int Column)> Find(
+    public static List<Position> Find(
         int rows,
         int columns,
         Clue clue,
         ClueDirection direction,
-        Func<int, int, bool> isBlack)
+        Func<Position, bool> isBlack)
     {
         int rowStep = direction == ClueDirection.Down ? 1 : 0;
         int columnStep = 1 - rowStep;
 
-        List<(int Row, int Column)> cells = [];
-        int row = clue.Row + rowStep;
-        int column = clue.Column + columnStep;
-        while (row < rows && column < columns && !isBlack(row, column))
+        List<Position> positions = [];
+        Position position = new(clue.Position.Row + rowStep, clue.Position.Column + columnStep);
+        while (position.Row < rows && position.Column < columns && !isBlack(position))
         {
-            cells.Add((row, column));
-            row += rowStep;
-            column += columnStep;
+            positions.Add(position);
+            position = new(position.Row + rowStep, position.Column + columnStep);
         }
-        return cells;
+        return positions;
     }
 }

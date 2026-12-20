@@ -1,9 +1,9 @@
 namespace Kakuro;
 
-public class SetTile(int x, int y, int rightSum, int downSum) : Tile(x, y)
+public class SetTile(int row, int column, int downSum, int rightSum) : Tile(row, column)
 {
-    public int RightSum { get; } = rightSum;
     public int DownSum { get; } = downSum;
+    public int RightSum { get; } = rightSum;
 
     public bool IsEmpty { get; } = rightSum == 0 && downSum == 0;
 }

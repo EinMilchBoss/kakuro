@@ -13,19 +13,16 @@ public static class PuzzleValidator
         {
             issues.Add(new(
                 IssueSeverity.Error,
-                null,
-                null,
-                null,
                 $"The size of {puzzle.Rows} rows and {puzzle.Columns} columns is invalid, each must be from {PuzzleLimits.MinSize} to {PuzzleLimits.MaxSize}."));
             return issues;
         }
 
         List<Clue> clues = SelectUsableClues(puzzle, issues);
-        HashSet<(int Row, int Column)> blackCells = clues
-            .Select(clue => (clue.Row, clue.Column))
+        HashSet<Position> blackCells = clues
+            .Select(clue => clue.Position)
             .ToHashSet();
 
-        HashSet<(int Row, int Column)> coveredCells = [];
+        HashSet<Position> coveredCells = [];
         foreach (Clue clue in clues)
         {
             if (clue.RightSum != 0)
@@ -45,29 +42,26 @@ public static class PuzzleValidator
     private static List<Clue> SelectUsableClues(PuzzleDefinition puzzle, List<PuzzleIssue> issues)
     {
         List<Clue> usable = [];
-        HashSet<(int Row, int Column)> positions = [];
+        HashSet<Position> positions = [];
 
         foreach (Clue clue in puzzle.Clues)
         {
-            if (clue.Row < 0 || clue.Row >= puzzle.Rows || clue.Column < 0 || clue.Column >= puzzle.Columns)
+            Position position = clue.Position;
+            if (position.Row < 0 || position.Row >= puzzle.Rows || position.Column < 0 || position.Column >= puzzle.Columns)
             {
                 issues.Add(new(
                     IssueSeverity.Error,
-                    clue.Row,
-                    clue.Column,
-                    null,
-                    $"The position y={clue.Row}, x={clue.Column} is outside of the grid with {puzzle.Rows} rows and {puzzle.Columns} columns."));
+                    $"The position y={position.Row}, x={position.Column} is outside of the grid with {puzzle.Rows} rows and {puzzle.Columns} columns.",
+                    position));
                 continue;
             }
 
-            if (!positions.Add((clue.Row, clue.Column)))
+            if (!positions.Add(position))
             {
                 issues.Add(new(
                     IssueSeverity.Error,
-                    clue.Row,
-                    clue.Column,
-                    null,
-                    $"The position y={clue.Row}, x={clue.Column} is already defined."));
+                    $"The position y={position.Row}, x={position.Column} is already defined.",
+                    position));
                 continue;
             }
 
@@ -82,16 +76,11 @@ public static class PuzzleValidator
         Clue clue,
         ClueDirection direction,
         int sum,
-        HashSet<(int Row, int Column)> blackCells,
-        HashSet<(int Row, int Column)> coveredCells,
+        HashSet<Position> blackCells,
+        HashSet<Position> coveredCells,
         List<PuzzleIssue> issues)
     {
-        List<(int Row, int Column)> run = Runs.Find(
-            puzzle.Rows,
-            puzzle.Columns,
-            clue,
-            direction,
-            (row, column) => blackCells.Contains((row, column)));
+        List<Position> run = Runs.Find(puzzle.Rows, puzzle.Columns, clue, direction, blackCells.Contains);
         coveredCells.UnionWith(run);
 
         string name = direction.ToString().ToLowerInvariant();
@@ -100,41 +89,40 @@ public static class PuzzleValidator
         // the sum can never be reached with no summands.
         if (run.Count == 0)
         {
-            issues.Add(new(IssueSeverity.Error, clue.Row, clue.Column, direction, $"The {name} sum {sum} has no tiles to fill."));
+            issues.Add(new(IssueSeverity.Error, $"The {name} sum {sum} has no tiles to fill.", clue.Position, direction));
             return;
         }
 
-        // There has to be at least one combination of summands to reach the sum.
+        // There has to be at least one combination of summands to
+        // reach the sum.
         if (PossiblitiesCalculator.CalculatePossibilities(sum, run.Count).Count == 0)
         {
             issues.Add(new(
                 IssueSeverity.Error,
-                clue.Row,
-                clue.Column,
-                direction,
-                $"The {name} sum {sum} can't be reached with {run.Count} different digits from 1 to 9."));
+                $"The {name} sum {sum} can't be reached with {run.Count} different digits from 1 to 9.",
+                clue.Position,
+                direction));
         }
     }
 
     private static void AddUncoveredCellWarnings(
         PuzzleDefinition puzzle,
-        HashSet<(int Row, int Column)> blackCells,
-        HashSet<(int Row, int Column)> coveredCells,
+        HashSet<Position> blackCells,
+        HashSet<Position> coveredCells,
         List<PuzzleIssue> issues)
     {
         for (int row = 0; row < puzzle.Rows; row++)
         {
             for (int column = 0; column < puzzle.Columns; column++)
             {
-                if (blackCells.Contains((row, column)) || coveredCells.Contains((row, column)))
+                Position position = new(row, column);
+                if (blackCells.Contains(position) || coveredCells.Contains(position))
                     continue;
 
                 issues.Add(new(
                     IssueSeverity.Warning,
-                    row,
-                    column,
-                    null,
-                    $"The tile at y={row}, x={column} is not part of any sum and will stay empty."));
+                    $"The tile at y={row}, x={column} is not part of any sum and will stay empty.",
+                    position));
             }
         }
     }

@@ -28,7 +28,7 @@ public static class PuzzleFile
             return new PuzzleParseResult(null, problems);
 
         List<Clue> clues = [];
-        Dictionary<(int Row, int Column), int> lineNumbers = [];
+        Dictionary<Position, int> lineNumbers = [];
         for (int i = sizeLineIdx + 1; i < lines.Length; i++)
         {
             if (IsLineIgnorable(lines[i]))
@@ -38,10 +38,10 @@ public static class PuzzleFile
             if (!TryParseClue(lineNumber, lines[i], rows, columns, problems, out Clue clue))
                 continue;
 
-            if (!lineNumbers.TryAdd((clue.Row, clue.Column), lineNumber))
+            if (!lineNumbers.TryAdd(clue.Position, lineNumber))
             {
-                int firstLineNumber = lineNumbers[(clue.Row, clue.Column)];
-                problems.Add(Problem(lineNumber, $"The position y={clue.Row}, x={clue.Column} is already defined in line {firstLineNumber}."));
+                int firstLineNumber = lineNumbers[clue.Position];
+                problems.Add(Problem(lineNumber, $"The position y={clue.Position.Row}, x={clue.Position.Column} is already defined in line {firstLineNumber}."));
                 continue;
             }
 
@@ -62,11 +62,11 @@ public static class PuzzleFile
     /// </summary>
     private static IEnumerable<string> ValidatePuzzle(
         PuzzleDefinition puzzle,
-        Dictionary<(int Row, int Column), int> lineNumbers)
+        Dictionary<Position, int> lineNumbers)
     {
         return PuzzleValidator.Validate(puzzle)
             .Where(issue => issue.Severity == IssueSeverity.Error)
-            .Select(issue => lineNumbers.TryGetValue((issue.Row ?? -1, issue.Column ?? -1), out int line)
+            .Select(issue => issue.Position is Position position && lineNumbers.TryGetValue(position, out int line)
                 ? (LineNumber: line, issue.Message)
                 : (LineNumber: 0, issue.Message))
             .OrderBy(problem => problem.LineNumber)
@@ -93,7 +93,7 @@ public static class PuzzleFile
             return false;
         }
 
-        clue = new Clue(y, x, downSum, rightSum);
+        clue = new Clue(new Position(y, x), downSum, rightSum);
         return true;
     }
 

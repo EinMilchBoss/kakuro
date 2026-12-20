@@ -3,9 +3,9 @@ namespace Kakuro;
 public class Grid
 {
     private readonly Tile[,] _tiles;
-    public Tile this[int y, int x]
+    public Tile this[int row, int column]
     {
-        get => _tiles[y, x];
+        get => _tiles[row, column];
     }
 
     public int Rows { get; init; }
@@ -36,15 +36,15 @@ public class Grid
     {
         Tile[,] tiles = new Tile[puzzle.Rows, puzzle.Columns];
 
-        for (int y = 0; y < puzzle.Rows; y++)
+        for (int row = 0; row < puzzle.Rows; row++)
         {
-            for (int x = 0; x < puzzle.Columns; x++)
+            for (int column = 0; column < puzzle.Columns; column++)
             {
-                tiles[y, x] = new VarTile(x, y);
+                tiles[row, column] = new VarTile(row, column);
             }
         }
         foreach (Clue clue in puzzle.Clues)
-            tiles[clue.Row, clue.Column] = new SetTile(clue.Column, clue.Row, clue.RightSum, clue.DownSum);
+            tiles[clue.Position.Row, clue.Position.Column] = new SetTile(clue.Position.Row, clue.Position.Column, clue.DownSum, clue.RightSum);
 
         return tiles;
     }
@@ -70,8 +70,8 @@ public class Grid
         int sum)
     {
         List<VarTile> varTiles = Runs
-            .Find(puzzle.Rows, puzzle.Columns, clue, direction, (row, column) => tiles[row, column] is SetTile)
-            .Select(cell => (VarTile)tiles[cell.Row, cell.Column])
+            .Find(puzzle.Rows, puzzle.Columns, clue, direction, position => tiles[position.Row, position.Column] is SetTile)
+            .Select(position => (VarTile)tiles[position.Row, position.Column])
             .ToList();
 
         return new(sum, varTiles);

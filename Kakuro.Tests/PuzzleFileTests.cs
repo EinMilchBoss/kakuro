@@ -42,7 +42,7 @@ public class PuzzleFileTests
         Assert.True(result.IsSuccess, string.Join(Environment.NewLine, result.Problems));
         Assert.Equal(5, result.Puzzle!.Rows);
         Assert.Equal(7, result.Puzzle!.Columns);
-        Assert.Contains(result.Puzzle!.Clues, clue => clue.Row == 0 && clue.Column == 6);
+        Assert.Contains(result.Puzzle!.Clues, clue => clue.Position == new Position(0, 6));
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public class PuzzleFileTests
         Assert.True(result.IsSuccess, string.Join(Environment.NewLine, result.Problems));
         Assert.Equal(5, result.Puzzle!.Rows);
         Assert.Equal(5, result.Puzzle!.Columns);
-        Assert.Contains(result.Puzzle!.Clues, clue => clue.Row == 0 && clue.Column == 1);
+        Assert.Contains(result.Puzzle!.Clues, clue => clue.Position == new Position(0, 1));
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public class PuzzleFileTests
         Assert.True(result.IsSuccess, string.Join(Environment.NewLine, result.Problems));
         Assert.Equal(5, result.Puzzle!.Rows);
         Assert.Equal(5, result.Puzzle!.Columns);
-        var clue = Assert.Single(result.Puzzle!.Clues, c => c.Row == 0 && c.Column == 1);
+        var clue = Assert.Single(result.Puzzle!.Clues, c => c.Position == new Position(0, 1));
         Assert.Equal(14, clue.DownSum);
     }
 

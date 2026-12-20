@@ -91,7 +91,7 @@ public class SolverTests
         foreach (var constraint in grid.Constraints)
         {
             List<int> values = constraint.VarTiles
-                .Select(t => t.Value ?? throw new XunitException($"Tile ({t.Y}, {t.X}) has no value."))
+                .Select(t => t.Value ?? throw new XunitException($"Tile ({t.Row}, {t.Column}) has no value."))
                 .ToList();
 
             Assert.Equal(constraint.Sum, values.Sum());
