@@ -1,6 +1,6 @@
 namespace Kakuro;
 
-public static class PossiblitiesCalculator
+internal static class PossiblitiesCalculator
 {
     public static List<Possibilities> CalculatePossibilities(int sum, int n)
     {

@@ -1,6 +1,6 @@
 namespace Kakuro;
 
-public class Grid
+internal class Grid
 {
     private readonly Tile[,] _tiles;
     public Tile this[int row, int column]

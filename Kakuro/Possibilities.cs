@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Kakuro;
 
-public record class Possibilities
+internal record class Possibilities
 {
     private const int MinValue = 1;
     private const int MaxValue = 9;

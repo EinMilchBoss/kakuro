@@ -1,6 +1,6 @@
 namespace Kakuro;
 
-public class Constraint(int sum, IReadOnlyList<VarTile> varTiles)
+internal class Constraint(int sum, IReadOnlyList<VarTile> varTiles)
 {
     public int Sum { get; } = sum;
     public IReadOnlyList<VarTile> VarTiles { get; } = varTiles;

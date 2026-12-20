@@ -1,6 +1,6 @@
 namespace Kakuro;
 
-public class SetTile(int row, int column, int downSum, int rightSum) : Tile(row, column)
+internal class SetTile(int row, int column, int downSum, int rightSum) : Tile(row, column)
 {
     public int DownSum { get; } = downSum;
     public int RightSum { get; } = rightSum;

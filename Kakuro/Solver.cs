@@ -1,6 +1,6 @@
 namespace Kakuro;
 
-public class Solver(Grid grid)
+internal class Solver(Grid grid)
 {
     private enum ConstraintResult { Stuck, Progress, Contradiction }
 
