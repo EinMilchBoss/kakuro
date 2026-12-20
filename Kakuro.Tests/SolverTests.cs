@@ -8,7 +8,7 @@ public class SolverTests
     public void Solve_UniquePuzzle_FindsTheOnlySolution()
     {
         // Arrange
-        Grid grid = LoadPuzzle("5x5-unique.kkr");
+        PuzzleDefinition puzzle = LoadPuzzle("5x5-unique.kkr");
         int?[,] expected =
         {
             { null, null, null, null, null },
@@ -19,14 +19,14 @@ public class SolverTests
         };
 
         // Act
-        bool solved = new Solver(grid).Solve();
+        SolveResult result = KakuroSolver.Solve(puzzle);
 
         // Assert
-        Assert.True(solved);
-        for (int y = 0; y < grid.Rows; y++)
+        Assert.Equal(SolveStatus.Solved, result.Status);
+        for (int row = 0; row < result.Rows; row++)
         {
-            for (int x = 0; x < grid.Columns; x++)
-                Assert.Equal(expected[y, x], (grid[y, x] as VarTile)?.Value);
+            for (int column = 0; column < result.Columns; column++)
+                Assert.Equal(expected[row, column], result[row, column]);
         }
     }
 
@@ -34,14 +34,14 @@ public class SolverTests
     public void Solve_PuzzleWithSeveralSolutions_FindsAValidSolution()
     {
         // Arrange
-        Grid grid = LoadPuzzle("5x5-full-block.kkr");
+        PuzzleDefinition puzzle = LoadPuzzle("5x5-full-block.kkr");
 
         // Act
-        bool solved = new Solver(grid).Solve();
+        SolveResult result = KakuroSolver.Solve(puzzle);
 
         // Assert
-        Assert.True(solved);
-        AssertAllConstraintsHold(grid);
+        Assert.Equal(SolveStatus.Solved, result.Status);
+        AssertAllSumsHold(puzzle, result);
     }
 
     [Theory]
@@ -50,51 +50,90 @@ public class SolverTests
     public void Solve_RectangularPuzzle_FillsEveryWhiteTile(string file, int rows, int columns)
     {
         // Arrange
-        Grid grid = LoadPuzzle(file);
+        PuzzleDefinition puzzle = LoadPuzzle(file);
 
         // Act
-        bool solved = new Solver(grid).Solve();
+        SolveResult result = KakuroSolver.Solve(puzzle);
 
         // Assert
-        Assert.True(solved);
-        Assert.Equal(rows, grid.Rows);
-        Assert.Equal(columns, grid.Columns);
-        AssertAllConstraintsHold(grid);
-        Assert.Equal(24, grid.Constraints.SelectMany(c => c.VarTiles).Distinct().Count());
+        Assert.Equal(SolveStatus.Solved, result.Status);
+        Assert.Equal(rows, result.Rows);
+        Assert.Equal(columns, result.Columns);
+        AssertAllSumsHold(puzzle, result);
+
+        int filledTiles = Enumerable.Range(0, rows)
+            .SelectMany(row => Enumerable.Range(0, columns).Select(column => result[row, column]))
+            .Count(value => value.HasValue);
+        Assert.Equal(rows * columns - puzzle.Clues.Count, filledTiles);
     }
 
     [Fact]
-    public void Solve_PuzzleWithoutSolution_ReturnsFalse()
+    public void Solve_PuzzleWithoutSolution_ReturnsNoSolutionWithoutValues()
     {
         // Arrange
-        Grid grid = LoadPuzzle("5x5-unsolvable.kkr");
+        PuzzleDefinition puzzle = LoadPuzzle("5x5-unsolvable.kkr");
 
         // Act
-        bool solved = new Solver(grid).Solve();
+        SolveResult result = KakuroSolver.Solve(puzzle);
 
         // Assert
-        Assert.False(solved);
+        Assert.Equal(SolveStatus.NoSolution, result.Status);
+        Assert.Equal(5, result.Rows);
+        Assert.Equal(5, result.Columns);
+        for (int row = 0; row < result.Rows; row++)
+        {
+            for (int column = 0; column < result.Columns; column++)
+                Assert.Null(result[row, column]);
+        }
     }
 
-    private static Grid LoadPuzzle(string fileName)
+    [Fact]
+    public void Solve_InvalidPuzzle_Throws()
+    {
+        // Arrange: four tiles can't add up to 45.
+        PuzzleDefinition puzzle = new(5, 5, [new(new(0, 0), 45, 0)]);
+
+        // Act & Assert
+        Assert.Throws<ArgumentException>(() => KakuroSolver.Solve(puzzle));
+    }
+
+    private static PuzzleDefinition LoadPuzzle(string fileName)
     {
         string path = Path.Combine(AppContext.BaseDirectory, "TestData", "Solver", fileName);
 
         var result = PuzzleFile.Parse(File.ReadAllText(path));
 
         Assert.True(result.IsSuccess, string.Join(Environment.NewLine, result.Problems));
-        return Grid.FromPuzzle(result.Puzzle!);
+        return result.Puzzle!;
     }
 
-    private static void AssertAllConstraintsHold(Grid grid)
+    private static void AssertAllSumsHold(PuzzleDefinition puzzle, SolveResult result)
     {
-        foreach (var constraint in grid.Constraints)
-        {
-            List<int> values = constraint.VarTiles
-                .Select(t => t.Value ?? throw new XunitException($"Tile ({t.Row}, {t.Column}) has no value."))
-                .ToList();
+        HashSet<Position> blackCells = puzzle.Clues
+            .Select(clue => clue.Position)
+            .ToHashSet();
 
-            Assert.Equal(constraint.Sum, values.Sum());
+        foreach (Clue clue in puzzle.Clues)
+        {
+            AssertRunHolds(clue.RightSum, clue.Position, rowStep: 0, columnStep: 1);
+            AssertRunHolds(clue.DownSum, clue.Position, rowStep: 1, columnStep: 0);
+        }
+
+        void AssertRunHolds(int sum, Position origin, int rowStep, int columnStep)
+        {
+            if (sum == 0)
+                return;
+
+            List<int> values = [];
+            Position position = new(origin.Row + rowStep, origin.Column + columnStep);
+            while (position.Row < result.Rows && position.Column < result.Columns && !blackCells.Contains(position))
+            {
+                values.Add(result[position.Row, position.Column]
+                    ?? throw new XunitException($"Tile ({position.Row}, {position.Column}) has no value."));
+                position = new(position.Row + rowStep, position.Column + columnStep);
+            }
+
+            Assert.Equal(sum, values.Sum());
             Assert.Equal(values.Count, values.Distinct().Count());
         }
     }

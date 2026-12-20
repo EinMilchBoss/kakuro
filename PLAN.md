@@ -266,7 +266,7 @@ Do these in order; keep tests green. Rewrite the existing tests to the new API a
 - [x] **2.3 `PuzzleFile.Serialize`.** Implement the v2 writer (see 4.3). Test: round trip
   `Parse(Serialize(p))` equals `p` for a square and a rectangular puzzle (compare rows, columns and clues).
   *Done when:* round-trip tests pass.
-- [ ] **2.4 `KakuroSolver` façade + `SolveResult`.** Wrap the existing `Solver`: validate (throw `ArgumentException`
+- [x] **2.4 `KakuroSolver` façade + `SolveResult`.** Wrap the existing `Solver`: validate (throw `ArgumentException`
   on errors), build the grid, solve, copy values into an immutable `SolveResult`. The façade never exposes `Grid`/`VarTile`.
   Rewrite `SolverTests` to go through `PuzzleFile.Parse` → `KakuroSolver.Solve` → `result[row, column]`
   (the expected `int?[,]` in the current `Solve_UniquePuzzle_FindsTheOnlySolution` stays valid).
@@ -433,3 +433,4 @@ Append a line per finished step or notable decision (date, step id, note).
 - 2026-12-20 – Tooling note: after renaming `kakuro.csproj` (via `Kakuro.tmp.csproj`) the C# Dev Kit workspace stopped loading the `Kakuro` project (see `C# Dev Kit.log`: "Failed to sync solution for delete of Kakuro.tmp.csproj"), which showed up as false red squiggles in the test project. Fix: "Developer: Reload Window" in VS Code. The CLI build/tests were never affected.
 - 2026-12-20 – `Clue` is now `Clue(Position Position, int DownSum, int RightSum)` (no convenience constructor; call sites use `new(new(row, column), downSum, rightSum)`); there are no separate `Row`/`Column` properties (single source of truth for the location). 37 tests passing.
 - 2026-12-20 – Step 2.3 done: `PuzzleFile.Serialize` writes `ROWS,COLUMNS` and all clues (sorted by row, column, invariant culture, `\n` line ends, no validation). Tests: exact output and parse → serialize → parse round trip for `5x5-unique`, `rectangular-5x7`, `rectangular-7x5`. 41 tests passing.
+- 2026-12-20 – Step 2.4 done: `KakuroSolver.Solve(PuzzleDefinition)` (validates, throws `ArgumentException` on errors, builds the `Grid`, runs the old `Solver`) returns the immutable `SolveResult` (`Status`, `Rows`, `Columns`, indexer). `SolverTests` now only use the public API (`PuzzleFile.Parse` → `KakuroSolver.Solve` → `result[row, column]`). `SolveOptions`/cancellation come in 2.5/2.6. 42 tests passing.
