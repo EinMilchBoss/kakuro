@@ -2,36 +2,118 @@ namespace Kakuro;
 
 public class Solver(Grid grid)
 {
+    private enum ConstraintResult { Stuck, Progress, Contradiction }
+
+    // The possibilities of all tiles before a guess, so we can go back if the guess was wrong.
+    private record Guess(VarTile Tile, Queue<int> DigitsToTry, List<Possibilities> SavedState);
+
     private readonly Grid _grid = grid;
+    private readonly List<VarTile> _varTiles = grid.Constraints
+        .SelectMany(c => c.VarTiles)
+        .Distinct()
+        .ToList();
 
     /// <summary>
-    /// Repeats the constraint pass until no new value is found.
-    /// Returns true if every tile has a value afterwards.
+    /// Solves the grid by narrowing down tiles and guessing when stuck.
+    /// Returns true if every tile has a value afterwards, false if the puzzle has no solution.
     /// </summary>
     public bool Solve()
+    {
+        // Solve as much as possible by constraint propagation.
+        // If a contradiction was found, the puzzle canot be solved.
+        if (!Propagate())
+            return false;
+
+        // Each entry is a guess we are currently trying, the last one is the newest.
+        Stack<Guess> guesses = [];
+        while (true)
+        {
+            // If there are no open tiles left, we solved everything and are done.
+            // Else, we pick the next var tile with the least amount of possibilities,
+            // guess a value for it, and try to continue.
+            VarTile? tile = _varTiles
+                .Where(t => !t.Value.HasValue)
+                .MinBy(t => t.Possibilities.Count());
+            if (tile is null)
+                return true;
+
+            // Guessing the tile with the fewest possibilities keeps the number of guesses low.
+            guesses.Push(new Guess(tile, new Queue<int>(tile.Possibilities.GetValues()), SaveState()));
+
+            // If all digits of the newest guess fail, it was a wrong guess earlier on: go back one guess.
+            while (!TryNextDigit(guesses.Peek()))
+            {
+                RestoreState(guesses.Pop().SavedState);
+
+                // If none of the guesses based on the possible values of the tile works,
+                // there must be a contradiction and we can abort.
+                if (guesses.Count == 0)
+                    return false;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Tries the remaining digits of the guess until one does not lead to a contradiction.
+    /// </summary>
+    private bool TryNextDigit(Guess guess)
+    {
+        while (guess.DigitsToTry.Count > 0)
+        {
+            RestoreState(guess.SavedState);
+
+            int digit = guess.DigitsToTry.Dequeue();
+            guess.Tile.Possibilities = new Possibilities([digit]);
+
+            if (Propagate())
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Repeats the constraint pass until nothing changes anymore.
+    /// Returns false if a contradiction was found.
+    /// </summary>
+    private bool Propagate()
     {
         bool progress;
         do
         {
-            // We must find at least one new value for a tile.
-            // If not, we are stuck and we must abort.
             progress = false;
             foreach (var constraint in _grid.Constraints)
             {
-                if (SolveConstraint(constraint))
+                ConstraintResult result = SolveConstraint(constraint);
+                if (result == ConstraintResult.Contradiction)
+                    return false;
+                if (result == ConstraintResult.Progress)
                     progress = true;
             }
         } while (progress);
 
-        // Check if we found a value for every var tile.
-        return _grid.Constraints
-            .All(c => c.VarTiles.All(t => t.Value.HasValue));
+        return true;
+    }
+
+    private List<Possibilities> SaveState() =>
+        _varTiles
+            .Select(t => t.Possibilities.Copy())
+            .ToList();
+
+    private void RestoreState(List<Possibilities> state)
+    {
+        for (int i = 0; i < _varTiles.Count; i++)
+        {
+            // Copy, because the saved state is needed again for the next digit.
+            _varTiles[i].Possibilities = state[i].Copy();
+        }
     }
 
     /// <summary>
-    /// Narrows down the tiles of one constraint. Returns true if a new value was found.
+    /// Narrows down the tiles of one constraint.
+    /// A tile that gets narrowed down counts as progress, because its other constraint might profit from it.
     /// </summary>
-    private static bool SolveConstraint(Constraint constraint)
+    private static ConstraintResult SolveConstraint(Constraint constraint)
     {
         // Each line has unique values, so the values already found are used up.
         List<int> usedValues = [];
@@ -45,34 +127,42 @@ public class Solver(Grid grid)
         // Tiles with a value have exactly one possibility left, so this also covers the used values.
         // Everything the possible combinations contain, except the used values, is a candidate for the open tiles.
         Possibilities candidates = Possibilities.None();
+        bool anyCombinationPossible = false;
         foreach (var combination in constraint.AllPossibilities)
         {
             if (CanAssignDigits(constraint.VarTiles, combination))
+            {
                 candidates.AddAll(combination);
+                anyCombinationPossible = true;
+            }
         }
+
+        // No way left to fill this constraint, so an earlier guess must have been wrong.
+        if (!anyCombinationPossible)
+            return ConstraintResult.Contradiction;
+
         foreach (var usedValue in usedValues)
             candidates.RemoveValue(usedValue);
 
         // Update possible values of all var tiles of the constraint.
-        // If only one remains, the value is unambiguous and can be assigned.
-        bool foundValue = false;
+        // A tile with only one possibility left has its value, which the next pass uses as a used value.
+        bool progress = false;
         foreach (var varTile in constraint.VarTiles)
         {
             if (varTile.Value.HasValue)
                 continue;
 
+            int countBefore = varTile.Possibilities.Count();
             varTile.Possibilities.RetainAll(candidates);
+            int countAfter = varTile.Possibilities.Count();
 
-            // The last possibility left must be the correct value.
-            // Other constraints see it in the next pass, because tiles are shared between row and column.
-            if (varTile.Possibilities.IsUnambiguous())
-            {
-                varTile.Value = varTile.Possibilities.GetValues().Single();
-                foundValue = true;
-            }
+            if (countAfter == 0)
+                return ConstraintResult.Contradiction;
+            if (countAfter < countBefore)
+                progress = true;
         }
 
-        return foundValue;
+        return progress ? ConstraintResult.Progress : ConstraintResult.Stuck;
     }
 
     /// <summary>

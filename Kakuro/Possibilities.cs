@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text;
 
 namespace Kakuro;
@@ -27,6 +28,12 @@ public record class Possibilities : IPrintable
     {
         _bits = bits;
     }
+
+    public Possibilities Copy() =>
+        new(_bits);
+
+    public int Count() =>
+        BitOperations.PopCount(_bits);
 
     public bool IsUnambiguous() =>
         // We check if the value is a power of two.
