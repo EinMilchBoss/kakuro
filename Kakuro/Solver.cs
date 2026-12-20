@@ -25,7 +25,7 @@ public class Solver(Grid grid)
 
         // Check if we found a value for every var tile.
         return _grid.Constraints
-            .All(c => c.VarTiles.All(t => t.Value != 0));
+            .All(c => c.VarTiles.All(t => t.Value.HasValue));
     }
 
     /// <summary>
@@ -37,8 +37,8 @@ public class Solver(Grid grid)
         List<int> usedValues = [];
         foreach (var varTile in constraint.VarTiles)
         {
-            if (varTile.HasValue)
-                usedValues.Add(varTile.Value);
+            if (varTile.Value is int value)
+                usedValues.Add(value);
         }
 
         // Only the combinations that contain all used values can still be the answer.
@@ -57,7 +57,7 @@ public class Solver(Grid grid)
         bool foundValue = false;
         foreach (var varTile in constraint.VarTiles)
         {
-            if (varTile.HasValue)
+            if (varTile.Value.HasValue)
                 continue;
 
             varTile.Possibilities.RetainAll(candidates);
