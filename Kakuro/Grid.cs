@@ -20,79 +20,59 @@ public class Grid
         Constraints = constraints;
     }
 
-    public static Grid FromSetTiles(int rows, int columns, IEnumerable<SetTile> setTiles)
+    /// <summary>
+    /// The puzzle must be valid (see <see cref="PuzzleValidator"/>).
+    /// </summary>
+    public static Grid FromPuzzle(PuzzleDefinition puzzle)
     {
-        Tile[,] tiles = CreateTiles(rows, columns, setTiles);
+        Tile[,] tiles = CreateTiles(puzzle);
 
-        List<Constraint> constraints = CreateConstraints(tiles, rows, columns, setTiles);
+        List<Constraint> constraints = CreateConstraints(tiles, puzzle);
 
-        return new(tiles, rows, columns, constraints);
+        return new(tiles, puzzle.Rows, puzzle.Columns, constraints);
     }
 
-    private static Tile[,] CreateTiles(int rows, int columns, IEnumerable<SetTile> setTiles)
+    private static Tile[,] CreateTiles(PuzzleDefinition puzzle)
     {
-        Tile[,] tiles = new Tile[rows, columns];
+        Tile[,] tiles = new Tile[puzzle.Rows, puzzle.Columns];
 
-        for (int y = 0; y < rows; y++)
+        for (int y = 0; y < puzzle.Rows; y++)
         {
-            for (int x = 0; x < columns; x++)
+            for (int x = 0; x < puzzle.Columns; x++)
             {
                 tiles[y, x] = new VarTile(x, y);
             }
         }
-        foreach (SetTile setTile in setTiles)
-            tiles[setTile.Y, setTile.X] = setTile;
+        foreach (Clue clue in puzzle.Clues)
+            tiles[clue.Row, clue.Column] = new SetTile(clue.Column, clue.Row, clue.RightSum, clue.DownSum);
 
         return tiles;
     }
 
-    private static List<Constraint> CreateConstraints(Tile[,] tiles, int rows, int columns, IEnumerable<SetTile> setTiles)
+    private static List<Constraint> CreateConstraints(Tile[,] tiles, PuzzleDefinition puzzle)
     {
         List<Constraint> constraints = [];
-        foreach (SetTile setTile in setTiles)
+        foreach (Clue clue in puzzle.Clues)
         {
-            if (setTile.RightSum != 0)
-                constraints.Add(CreateRightConstraint(tiles, columns, setTile));
-            if (setTile.DownSum != 0)
-                constraints.Add(CreateDownConstraint(tiles, rows, setTile));
+            if (clue.RightSum != 0)
+                constraints.Add(CreateConstraint(tiles, puzzle, clue, ClueDirection.Right, clue.RightSum));
+            if (clue.DownSum != 0)
+                constraints.Add(CreateConstraint(tiles, puzzle, clue, ClueDirection.Down, clue.DownSum));
         }
         return constraints;
     }
 
-    private static Constraint CreateRightConstraint(Tile[,] tiles, int columns, SetTile origin) =>
-        CreateConstraint(
-            columns,
-            origin.RightSum,
-            origin.X,
-            i => tiles[origin.Y, origin.X + i]
-        );
-
-    private static Constraint CreateDownConstraint(Tile[,] tiles, int rows, SetTile origin) =>
-        CreateConstraint(
-            rows,
-            origin.DownSum,
-            origin.Y,
-            i => tiles[origin.Y + i, origin.X]
-        );
-
     private static Constraint CreateConstraint(
-        int length,
-        int sum,
-        int originComponent,
-        Func<int, Tile> advance
-    )
+        Tile[,] tiles,
+        PuzzleDefinition puzzle,
+        Clue clue,
+        ClueDirection direction,
+        int sum)
     {
-        List<VarTile> varTiles = [];
-
-        int limit = length - originComponent;
-        for (int i = 1; i < limit; i++)
-        {
-            Tile tile = advance(i);
-            if (tile is not VarTile varTile)
-                break;
-
-            varTiles.Add(varTile);
-        }
+        List<VarTile> varTiles = Runs
+            .Find(puzzle.Rows, puzzle.Columns, clue, direction, (row, column) => tiles[row, column] is SetTile)
+            .Select(cell => (VarTile)tiles[cell.Row, cell.Column])
+            .ToList();
 
         return new(sum, varTiles);
     }

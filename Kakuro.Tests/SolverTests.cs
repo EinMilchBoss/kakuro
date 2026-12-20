@@ -80,10 +80,10 @@ public class SolverTests
     {
         string path = Path.Combine(AppContext.BaseDirectory, "TestData", "Solver", fileName);
 
-        var result = GridConverter.ParseFromImport(path, out Grid grid);
+        var result = PuzzleFile.Parse(File.ReadAllText(path));
 
         Assert.True(result.IsSuccess, string.Join(Environment.NewLine, result.Problems));
-        return grid;
+        return Grid.FromPuzzle(result.Puzzle!);
     }
 
     private static void AssertAllConstraintsHold(Grid grid)

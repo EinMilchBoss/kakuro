@@ -66,7 +66,7 @@ Kakuro/                 console app (OutputType Exe, net11.0) – will become th
   kakuro.csproj         NOTE: lowercase file name on disk
 Kakuro.Tests/           xUnit tests (19 tests, all passing at baseline), net11.0
   GridConverterTests.cs, SolverTests.cs
-  TestData/GridConverter/*.kkr, TestData/Solver/*.kkr   (copied to output dir)
+  TestData/PuzzleFile/*.kkr, TestData/Solver/*.kkr   (copied to output dir)
 test.kkr                sample input of the console app (to be removed)
 .vscode/tasks.json      builds Kakuro/Kakuro.csproj
 .vscode/launch.json     "Debug Kakuro" launch config (already points at net10.0)
@@ -247,12 +247,12 @@ Do these in order; keep tests green. Rewrite the existing tests to the new API a
   `Grid.CreateConstraint` limit: right runs use `Columns - x`, down runs use `Rows - y`;
   `GridConverter` bounds checks and `CountVarTiles` use rows/columns.
   Support the v2 size line (`N` or `ROWS,COLUMNS`, see 4.3), update its error message, and add `PuzzleLimits`.
-  Tests: new fixtures in `TestData/GridConverter/` (e.g. `rectangular-size.kkr`, `rectangular-out-of-range.kkr` where
+  Tests: new fixtures in `TestData/PuzzleFile/` (e.g. `rectangular-size.kkr`, `rectangular-out-of-range.kkr` where
   a position valid for the longer axis is rejected for the shorter one, `size-too-large.kkr`) and a rectangular solver
   fixture (e.g. 5 rows × 7 columns; build it by choosing a filled solution, deriving the clues, and asserting
   `AssertAllConstraintsHold` rather than an exact grid).
   *Done when:* all old tests pass (with `Dimensions` assertions adapted) and the new rectangular tests pass.
-- [ ] **2.2 `PuzzleDefinition`, `Clue`, `PuzzleValidator`.** Implement the types from 4.2 and the rules from 4.4.
+- [x] **2.2 `PuzzleDefinition`, `Clue`, `PuzzleValidator`.** Implement the types from 4.2 and the rules from 4.4.
   Build the `Grid` from a validated `PuzzleDefinition` (e.g. `Grid.FromPuzzle`) so run detection exists **once**;
   the validator should reuse it rather than re-implementing `CountVarTiles`.
   Re-point the file parser (now `PuzzleFile.Parse(string text)`, replacing `GridConverter` + `GridConversionResult`) to
@@ -421,3 +421,4 @@ Append a line per finished step or notable decision (date, step id, note).
 - 2026-12-20 – Plan created. Baseline: 19 tests passing on `net11.0`; no solution file; no CI; no README.
 - 2026-12-20 – Phase 1 done (steps 1.1–1.5): csproj renamed to `Kakuro.csproj`, both projects on `net10.0`, CLI removed, `Kakuro.slnx` added, VS Code tasks updated (`launch.json` now has no configurations until phase 3). `dotnet build`/`dotnet test` at the root: 19 passed.
 - 2026-12-20 – Step 2.1 done: `Grid` has `Rows`/`Columns`, `GridConverter` accepts `N` or `ROWS,COLUMNS` (5–30 per axis, `PuzzleLimits`), rectangular fixtures + tests added (`rectangular-*.kkr`, `size-*.kkr`). 26 tests passing. `GridConverter.TryParseSize` is the place to adapt when step 2.2 moves parsing into `PuzzleFile`.
+- 2026-12-20 – Step 2.2 done: added `PuzzleDefinition`/`Clue`/`PuzzleIssue`, `PuzzleValidator` (rules 1–6), `PuzzleFile.Parse(string)` (replaces `GridConverter`/`GridConversionResult`), shared run detection in `Runs` (used by `Grid.FromPuzzle` and the validator). `GridConverterTests` → `PuzzleFileTests`, fixtures moved to `TestData/PuzzleFile/`, new `PuzzleValidatorTests`. 37 tests passing. Types are still `public`; step 2.7 locks them down. `Serialize` comes in 2.3.
