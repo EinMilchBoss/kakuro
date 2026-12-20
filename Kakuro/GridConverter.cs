@@ -13,22 +13,22 @@ public static class GridConverter
 
         string[] lines = File.ReadAllLines(path)
             .Select(line => line.Trim())
-            .Where(line => !string.IsNullOrWhiteSpace(line) && !line.StartsWith('#'))
             .ToArray();
-        if (lines.Length == 0)
+
+        int dimensionLineIdx = Array.FindIndex(lines, line => !IsLineIgnorable(line));
+        if (dimensionLineIdx == -1)
         {
-            problems.Add(Problem(1, "The file is empty."));
+            problems.Add(Problem(1, "The file doesn't contain a line for the dimensions."));
             return new GridConversionResult(problems);
         }
 
-        if (!TryParseDimension(lines[0], problems, out int dimensions))
+        if (!TryParseDimension(dimensionLineIdx + 1, lines[dimensionLineIdx], problems, out int dimensions))
             return new GridConversionResult(problems);
 
         List<SetTile> setTiles = [];
-        for (int i = 1; i < lines.Length; i++)
+        for (int i = dimensionLineIdx + 1; i < lines.Length; i++)
         {
-            // Blank lines are allowed in general.
-            if (string.IsNullOrWhiteSpace(lines[i]))
+            if (IsLineIgnorable(lines[i]))
                 continue;
 
             if (!TryParseLine(i + 1, lines[i], problems, out int[] lineValues))
@@ -51,11 +51,17 @@ public static class GridConverter
         return new GridConversionResult(problems);
     }
 
-    private static bool TryParseDimension(string line, List<string> problems, out int dimensions)
+    /// <summary>
+    /// Blank lines and comments can be ignored.
+    /// </summary>
+    private static bool IsLineIgnorable(string line) =>
+        string.IsNullOrEmpty(line) || line.StartsWith('#');
+
+    private static bool TryParseDimension(int lineNumber, string line, List<string> problems, out int dimensions)
     {
         if (!int.TryParse(line, out dimensions) || dimensions < MinDimensions)
         {
-            problems.Add(Problem(1, $"The first line doesn't contain an integer for the dimensions of at least {MinDimensions}."));
+            problems.Add(Problem(lineNumber, $"The first line that is not blank or a comment doesn't contain an integer for the dimensions of at least {MinDimensions}."));
             return false;
         }
 
@@ -66,7 +72,9 @@ public static class GridConverter
     {
         values = new int[PartsPerLine];
 
-        string[] parts = line.Split(',');
+        string[] parts = line.Split(',')
+            .Select(part => part.Trim())
+            .ToArray();
         if (parts.Length != PartsPerLine)
         {
             problems.Add(Problem(lineNumber, "Does not contain exactly 4 numbers for y, x, downSum, rightSum."));

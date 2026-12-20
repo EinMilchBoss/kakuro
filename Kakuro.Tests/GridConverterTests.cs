@@ -51,6 +51,64 @@ public class GridConverterTests
         Assert.Contains("Line 4", result.Problems.Last());
     }
 
+    [Fact]
+    public void ParseFromImport_OnlyBlankLinesAndComments_ReportsProblem()
+    {
+        // Act
+        var result = GridConverter.ParseFromImport(PathOf("only-blank-lines-and-comments.kkr"), out _);
+
+        // Assert
+        Assert.False(result.IsSuccess);
+    }
+
+    [Fact]
+    public void ParseFromImport_DimensionAfterCommentsAndBlankLines_IsAccepted()
+    {
+        // Act
+        var result = GridConverter.ParseFromImport(PathOf("dimension-after-comments.kkr"), out var grid);
+
+        // Assert
+        Assert.True(result.IsSuccess, string.Join(Environment.NewLine, result.Problems));
+        Assert.Equal(5, grid.Dimensions);
+        Assert.IsType<SetTile>(grid[0, 1]);
+    }
+
+    [Fact]
+    public void ParseFromImport_WhitespaceAroundValues_IsAccepted()
+    {
+        // Act
+        var result = GridConverter.ParseFromImport(PathOf("whitespace-around-values.kkr"), out var grid);
+
+        // Assert
+        Assert.True(result.IsSuccess, string.Join(Environment.NewLine, result.Problems));
+        Assert.Equal(5, grid.Dimensions);
+        var tile = Assert.IsType<SetTile>(grid[0, 1]);
+        Assert.Equal(14, tile.DownSum);
+    }
+
+    [Fact]
+    public void ParseFromImport_InvalidDimensionAfterComments_ReportsLineNumberOfDimension()
+    {
+        // Act
+        var result = GridConverter.ParseFromImport(PathOf("dimension-too-small-after-comments.kkr"), out _);
+
+        // Assert
+        Assert.Contains("Line 3", Assert.Single(result.Problems));
+    }
+
+    [Fact]
+    public void ParseFromImport_ProblemsAfterComments_ReportLineNumbersOfTheFile()
+    {
+        // Act
+        var result = GridConverter.ParseFromImport(PathOf("problems-after-comments.kkr"), out _);
+
+        // Assert
+        Assert.Equal(3, result.Problems.Count);
+        Assert.Contains("Line 5", result.Problems.ElementAt(0));
+        Assert.Contains("Line 6", result.Problems.ElementAt(1));
+        Assert.Contains("Line 7", result.Problems.ElementAt(2));
+    }
+
     private static string PathOf(string fileName) =>
         Path.Combine(AppContext.BaseDirectory, "TestData", "GridConverter", fileName);
 }
