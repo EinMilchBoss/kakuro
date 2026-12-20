@@ -243,7 +243,7 @@ Problems are ordered by line number. Warnings are not reported as parse problems
 Do these in order; keep tests green. Rewrite the existing tests to the new API as you go,
 **preserving what they assert** (including line numbers in messages).
 
-- [ ] **2.1 Rectangular grids in the internals.** `Grid.Dimensions` → `Rows` + `Columns`;
+- [x] **2.1 Rectangular grids in the internals.** `Grid.Dimensions` → `Rows` + `Columns`;
   `Grid.CreateConstraint` limit: right runs use `Columns - x`, down runs use `Rows - y`;
   `GridConverter` bounds checks and `CountVarTiles` use rows/columns.
   Support the v2 size line (`N` or `ROWS,COLUMNS`, see 4.3), update its error message, and add `PuzzleLimits`.
@@ -420,3 +420,4 @@ Append a line per finished step or notable decision (date, step id, note).
 
 - 2026-12-20 – Plan created. Baseline: 19 tests passing on `net11.0`; no solution file; no CI; no README.
 - 2026-12-20 – Phase 1 done (steps 1.1–1.5): csproj renamed to `Kakuro.csproj`, both projects on `net10.0`, CLI removed, `Kakuro.slnx` added, VS Code tasks updated (`launch.json` now has no configurations until phase 3). `dotnet build`/`dotnet test` at the root: 19 passed.
+- 2026-12-20 – Step 2.1 done: `Grid` has `Rows`/`Columns`, `GridConverter` accepts `N` or `ROWS,COLUMNS` (5–30 per axis, `PuzzleLimits`), rectangular fixtures + tests added (`rectangular-*.kkr`, `size-*.kkr`). 26 tests passing. `GridConverter.TryParseSize` is the place to adapt when step 2.2 moves parsing into `PuzzleFile`.

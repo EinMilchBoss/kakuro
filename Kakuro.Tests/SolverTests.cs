@@ -23,9 +23,9 @@ public class SolverTests
 
         // Assert
         Assert.True(solved);
-        for (int y = 0; y < grid.Dimensions; y++)
+        for (int y = 0; y < grid.Rows; y++)
         {
-            for (int x = 0; x < grid.Dimensions; x++)
+            for (int x = 0; x < grid.Columns; x++)
                 Assert.Equal(expected[y, x], (grid[y, x] as VarTile)?.Value);
         }
     }
@@ -42,6 +42,25 @@ public class SolverTests
         // Assert
         Assert.True(solved);
         AssertAllConstraintsHold(grid);
+    }
+
+    [Theory]
+    [InlineData("rectangular-5x7.kkr", 5, 7)]
+    [InlineData("rectangular-7x5.kkr", 7, 5)]
+    public void Solve_RectangularPuzzle_FillsEveryWhiteTile(string file, int rows, int columns)
+    {
+        // Arrange
+        Grid grid = LoadPuzzle(file);
+
+        // Act
+        bool solved = new Solver(grid).Solve();
+
+        // Assert
+        Assert.True(solved);
+        Assert.Equal(rows, grid.Rows);
+        Assert.Equal(columns, grid.Columns);
+        AssertAllConstraintsHold(grid);
+        Assert.Equal(24, grid.Constraints.SelectMany(c => c.VarTiles).Distinct().Count());
     }
 
     [Fact]

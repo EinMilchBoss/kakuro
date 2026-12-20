@@ -8,32 +8,34 @@ public class Grid
         get => _tiles[y, x];
     }
 
-    public int Dimensions { get; init; }
+    public int Rows { get; init; }
+    public int Columns { get; init; }
     public IReadOnlyList<Constraint> Constraints { get; init; }
 
-    private Grid(Tile[,] tiles, int dimensions, IReadOnlyList<Constraint> constraints)
+    private Grid(Tile[,] tiles, int rows, int columns, IReadOnlyList<Constraint> constraints)
     {
         _tiles = tiles;
-        Dimensions = dimensions;
+        Rows = rows;
+        Columns = columns;
         Constraints = constraints;
     }
 
-    public static Grid FromSetTiles(int dimensions, IEnumerable<SetTile> setTiles)
+    public static Grid FromSetTiles(int rows, int columns, IEnumerable<SetTile> setTiles)
     {
-        Tile[,] tiles = CreateTiles(dimensions, setTiles);
+        Tile[,] tiles = CreateTiles(rows, columns, setTiles);
 
-        List<Constraint> constraints = CreateConstraints(tiles, dimensions, setTiles);
+        List<Constraint> constraints = CreateConstraints(tiles, rows, columns, setTiles);
 
-        return new(tiles, dimensions, constraints);
+        return new(tiles, rows, columns, constraints);
     }
 
-    private static Tile[,] CreateTiles(int dimensions, IEnumerable<SetTile> setTiles)
+    private static Tile[,] CreateTiles(int rows, int columns, IEnumerable<SetTile> setTiles)
     {
-        Tile[,] tiles = new Tile[dimensions, dimensions];
+        Tile[,] tiles = new Tile[rows, columns];
 
-        for (int y = 0; y < dimensions; y++)
+        for (int y = 0; y < rows; y++)
         {
-            for (int x = 0; x < dimensions; x++)
+            for (int x = 0; x < columns; x++)
             {
                 tiles[y, x] = new VarTile(x, y);
             }
@@ -44,37 +46,37 @@ public class Grid
         return tiles;
     }
 
-    private static List<Constraint> CreateConstraints(Tile[,] tiles, int dimensions, IEnumerable<SetTile> setTiles)
+    private static List<Constraint> CreateConstraints(Tile[,] tiles, int rows, int columns, IEnumerable<SetTile> setTiles)
     {
         List<Constraint> constraints = [];
         foreach (SetTile setTile in setTiles)
         {
             if (setTile.RightSum != 0)
-                constraints.Add(CreateRightConstraint(tiles, dimensions, setTile));
+                constraints.Add(CreateRightConstraint(tiles, columns, setTile));
             if (setTile.DownSum != 0)
-                constraints.Add(CreateDownConstraint(tiles, dimensions, setTile));
+                constraints.Add(CreateDownConstraint(tiles, rows, setTile));
         }
         return constraints;
     }
 
-    private static Constraint CreateRightConstraint(Tile[,] tiles, int dimensions, SetTile origin) =>
+    private static Constraint CreateRightConstraint(Tile[,] tiles, int columns, SetTile origin) =>
         CreateConstraint(
-            dimensions,
+            columns,
             origin.RightSum,
             origin.X,
             i => tiles[origin.Y, origin.X + i]
         );
 
-    private static Constraint CreateDownConstraint(Tile[,] tiles, int dimensions, SetTile origin) =>
+    private static Constraint CreateDownConstraint(Tile[,] tiles, int rows, SetTile origin) =>
         CreateConstraint(
-            dimensions,
+            rows,
             origin.DownSum,
             origin.Y,
             i => tiles[origin.Y + i, origin.X]
         );
 
     private static Constraint CreateConstraint(
-        int dimensions,
+        int length,
         int sum,
         int originComponent,
         Func<int, Tile> advance
@@ -82,7 +84,7 @@ public class Grid
     {
         List<VarTile> varTiles = [];
 
-        int limit = dimensions - originComponent;
+        int limit = length - originComponent;
         for (int i = 1; i < limit; i++)
         {
             Tile tile = advance(i);

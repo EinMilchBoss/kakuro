@@ -3,7 +3,6 @@ namespace Kakuro;
 public static class GridConverter
 {
     private const int PartsPerLine = 4;
-    private const int MinDimensions = 5;
 
     public static GridConversionResult ParseFromImport(string path, out Grid grid)
     {
@@ -22,7 +21,7 @@ public static class GridConverter
             return new GridConversionResult(problems);
         }
 
-        if (!TryParseDimension(dimensionLineIdx + 1, lines[dimensionLineIdx], problems, out int dimensions))
+        if (!TryParseSize(dimensionLineIdx + 1, lines[dimensionLineIdx], problems, out int rows, out int columns))
             return new GridConversionResult(problems);
 
         Dictionary<(int Y, int X), (SetTile Tile, int LineNumber)> setTiles = [];
@@ -32,7 +31,7 @@ public static class GridConverter
                 continue;
 
             int lineNumber = i + 1;
-            if (!TryParseSetTile(lineNumber, lines[i], dimensions, problems, out SetTile setTile))
+            if (!TryParseSetTile(lineNumber, lines[i], rows, columns, problems, out SetTile setTile))
                 continue;
 
             if (!setTiles.TryAdd((setTile.Y, setTile.X), (setTile, lineNumber)))
@@ -42,13 +41,13 @@ public static class GridConverter
             }
         }
 
-        ValidateConstraints(setTiles, dimensions, problems);
+        ValidateConstraints(setTiles, rows, columns, problems);
 
         // The grid can only be created from valid tiles and constraints.
         if (problems.Count > 0)
             return new GridConversionResult(problems);
 
-        grid = Grid.FromSetTiles(dimensions, setTiles.Values.Select(v => v.Tile));
+        grid = Grid.FromSetTiles(rows, columns, setTiles.Values.Select(v => v.Tile));
         return new GridConversionResult(problems);
     }
 
@@ -57,19 +56,20 @@ public static class GridConverter
     /// </summary>
     private static void ValidateConstraints(
         Dictionary<(int Y, int X), (SetTile Tile, int LineNumber)> setTiles,
-        int dimensions,
+        int rows,
+        int columns,
         List<string> problems)
     {
         foreach (var (tile, lineNumber) in setTiles.Values)
         {
             if (tile.RightSum != 0)
             {
-                int length = CountVarTiles(setTiles, tile, dimensions, dy: 0, dx: 1);
+                int length = CountVarTiles(setTiles, tile, rows, columns, dy: 0, dx: 1);
                 ValidateConstraint(lineNumber, "right", tile.RightSum, length, problems);
             }
             if (tile.DownSum != 0)
             {
-                int length = CountVarTiles(setTiles, tile, dimensions, dy: 1, dx: 0);
+                int length = CountVarTiles(setTiles, tile, rows, columns, dy: 1, dx: 0);
                 ValidateConstraint(lineNumber, "down", tile.DownSum, length, problems);
             }
         }
@@ -78,14 +78,15 @@ public static class GridConverter
     private static int CountVarTiles(
         Dictionary<(int Y, int X), (SetTile Tile, int LineNumber)> setTiles,
         SetTile origin,
-        int dimensions,
+        int rows,
+        int columns,
         int dy,
         int dx)
     {
         int count = 0;
         int y = origin.Y + dy;
         int x = origin.X + dx;
-        while (y < dimensions && x < dimensions && !setTiles.ContainsKey((y, x)))
+        while (y < rows && x < columns && !setTiles.ContainsKey((y, x)))
         {
             count += 1;
             y += dy;
@@ -110,7 +111,7 @@ public static class GridConverter
             problems.Add(Problem(lineNumber, $"The {direction} sum {sum} can't be reached with {length} different digits from 1 to 9."));
     }
 
-    private static bool TryParseSetTile(int lineNumber, string line, int dimensions, List<string> problems, out SetTile setTile)
+    private static bool TryParseSetTile(int lineNumber, string line, int rows, int columns, List<string> problems, out SetTile setTile)
     {
         setTile = default!;
 
@@ -122,9 +123,9 @@ public static class GridConverter
         int downSum = values[2];
         int rightSum = values[3];
 
-        if (y < 0 || y >= dimensions || x < 0 || x >= dimensions)
+        if (y < 0 || y >= rows || x < 0 || x >= columns)
         {
-            problems.Add(Problem(lineNumber, $"The position y={y}, x={x} is outside of the grid with dimensions {dimensions}."));
+            problems.Add(Problem(lineNumber, $"The position y={y}, x={x} is outside of the grid with {rows} rows and {columns} columns."));
             return false;
         }
 
@@ -138,11 +139,32 @@ public static class GridConverter
     private static bool IsLineIgnorable(string line) =>
         string.IsNullOrEmpty(line) || line.StartsWith('#');
 
-    private static bool TryParseDimension(int lineNumber, string line, List<string> problems, out int dimensions)
+    /// <summary>
+    /// The size is either one integer for a square grid or "rows,columns".
+    /// </summary>
+    private static bool TryParseSize(int lineNumber, string line, List<string> problems, out int rows, out int columns)
     {
-        if (!int.TryParse(line, out dimensions) || dimensions < MinDimensions)
+        rows = 0;
+        columns = 0;
+
+        string[] parts = line.Split(',')
+            .Select(part => part.Trim())
+            .ToArray();
+
+        bool parsed = false;
+        if (parts.Length == 1)
         {
-            problems.Add(Problem(lineNumber, $"The first line that is not blank or a comment doesn't contain an integer for the dimensions of at least {MinDimensions}."));
+            parsed = int.TryParse(parts[0], out rows);
+            columns = rows;
+        }
+        else if (parts.Length == 2)
+        {
+            parsed = int.TryParse(parts[0], out rows) && int.TryParse(parts[1], out columns);
+        }
+
+        if (!parsed || !PuzzleLimits.IsValidSize(rows) || !PuzzleLimits.IsValidSize(columns))
+        {
+            problems.Add(Problem(lineNumber, $"The first line that is not blank or a comment must contain the size of the grid, either one integer or \"rows,columns\", each from {PuzzleLimits.MinSize} to {PuzzleLimits.MaxSize}."));
             return false;
         }
 

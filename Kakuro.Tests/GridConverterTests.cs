@@ -6,6 +6,9 @@ public class GridConverterTests
     [InlineData("dimension-too-small.kkr")]
     [InlineData("dimension-not-a-number.kkr")]
     [InlineData("empty.kkr")]
+    [InlineData("size-too-large.kkr")]
+    [InlineData("size-too-many-parts.kkr")]
+    [InlineData("size-too-small-columns.kkr")]
     public void ParseFromImport_InvalidDimension_ReportsProblem(string file)
     {
         // Act
@@ -25,7 +28,34 @@ public class GridConverterTests
 
         // Assert
         Assert.True(result.IsSuccess, string.Join(Environment.NewLine, result.Problems));
-        Assert.Equal(5, grid.Dimensions);
+        Assert.Equal(5, grid.Rows);
+        Assert.Equal(5, grid.Columns);
+    }
+
+    [Fact]
+    public void ParseFromImport_RowsAndColumns_CreatesRectangularGrid()
+    {
+        // Act
+        var result = GridConverter.ParseFromImport(PathOf("rectangular-size.kkr"), out var grid);
+
+        // Assert
+        Assert.True(result.IsSuccess, string.Join(Environment.NewLine, result.Problems));
+        Assert.Equal(5, grid.Rows);
+        Assert.Equal(7, grid.Columns);
+        Assert.IsType<SetTile>(grid[0, 6]);
+        Assert.IsType<VarTile>(grid[4, 6]);
+    }
+
+    [Fact]
+    public void ParseFromImport_PositionOutsideOfRectangularGrid_ReportsProblemForEachLine()
+    {
+        // Act
+        var result = GridConverter.ParseFromImport(PathOf("rectangular-out-of-range.kkr"), out _);
+
+        // Assert
+        Assert.Equal(2, result.Problems.Count);
+        Assert.Contains("Line 3", result.Problems.First());
+        Assert.Contains("Line 4", result.Problems.Last());
     }
 
     [Fact]
@@ -69,7 +99,8 @@ public class GridConverterTests
 
         // Assert
         Assert.True(result.IsSuccess, string.Join(Environment.NewLine, result.Problems));
-        Assert.Equal(5, grid.Dimensions);
+        Assert.Equal(5, grid.Rows);
+        Assert.Equal(5, grid.Columns);
         Assert.IsType<SetTile>(grid[0, 1]);
     }
 
@@ -81,7 +112,8 @@ public class GridConverterTests
 
         // Assert
         Assert.True(result.IsSuccess, string.Join(Environment.NewLine, result.Problems));
-        Assert.Equal(5, grid.Dimensions);
+        Assert.Equal(5, grid.Rows);
+        Assert.Equal(5, grid.Columns);
         var tile = Assert.IsType<SetTile>(grid[0, 1]);
         Assert.Equal(14, tile.DownSum);
     }
