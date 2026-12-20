@@ -1,4 +1,14 @@
 {
     "version": "0.2.0",
-    "configurations": []
+    "configurations": [
+        {
+            "name": "Debug Kakuro.Ui",
+            "type": "coreclr",
+            "request": "launch",
+            "program": "${workspaceFolder}/Kakuro.Ui/bin/Debug/net10.0/Kakuro.Ui.dll",
+            "preLaunchTask": "build",
+            "cwd": "${workspaceFolder}",
+            "console": "internalConsole"
+        }
+    ]
 }

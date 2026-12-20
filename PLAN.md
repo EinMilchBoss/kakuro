@@ -289,15 +289,15 @@ Do these in order; keep tests green. Rewrite the existing tests to the new API a
 
 ### Phase 3 – UI project skeleton
 
-- [ ] **3.1 Create the Avalonia app.** Install templates: `dotnet new install Avalonia.Templates`; check the names with
+- [x] **3.1 Create the Avalonia app.** Install templates: `dotnet new install Avalonia.Templates`; check the names with
   `dotnet new list avalonia`; create the MVVM template named `Kakuro.Ui` in `Kakuro.Ui/` (desktop only; no mobile/browser heads).
   Set `<TargetFramework>net10.0</TargetFramework>`, keep nullable + implicit usings, add a `ProjectReference` to `../Kakuro/Kakuro.csproj`,
   add the project to `Kakuro.slnx`. Make sure `CommunityToolkit.Mvvm` is referenced (add it if the template does not) and that
   compiled bindings are on (`<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>`, `x:DataType` on views).
   *Done when:* `dotnet run --project Kakuro.Ui` opens a window on macOS and `dotnet build` of the whole solution passes.
-- [ ] **3.2 VS Code launch config.** Add a launch configuration for `Kakuro.Ui` (`coreclr`, program `Kakuro.Ui/bin/Debug/net10.0/Kakuro.Ui.dll`)
+- [x] **3.2 VS Code launch config.** Add a launch configuration for `Kakuro.Ui` (`coreclr`, program `Kakuro.Ui/bin/Debug/net10.0/Kakuro.Ui.dll`)
   and a `dotnet build` pre-launch task. *Done when:* F5 starts the app.
-- [ ] **3.3 Prove the library link.** Temporarily show something from the library in the main window (e.g. solve the
+- [x] **3.3 Prove the library link.** Temporarily show something from the library in the main window (e.g. solve the
   5×5 sample from section 7 on button click) to prove the reference works; replace it in phase 4/5.
   *Done when:* the sample solution is visible in the window.
 
@@ -438,3 +438,4 @@ Append a line per finished step or notable decision (date, step id, note).
 - 2026-12-20 – Step 2.5 done: `Solver.Solve(CancellationToken)` checks the token once per guess-loop iteration and once per propagation pass; `KakuroSolver.Solve(puzzle, cancellationToken = default)` throws `OperationCanceledException`. Test with an already-cancelled token. Step 2.6 inserts `SolveOptions? options` before the token (as in section 4.2), so callers passing a token positionally must be adapted then. 43 tests passing.
 - 2026-12-20 – Step 2.6 done: `Solver.Solve(maxSolutions, token)` counts up to N solutions (backtracking continues after a found solution; the tiles hold the first one afterwards). `KakuroSolver.Solve(puzzle, SolveOptions? options = null, CancellationToken = default)`; `SolveOptions(CheckUniqueness = true)`; `SolveResult.IsUnique` (`null` if unchecked or no solution). Tests cover unique, several solutions, unchanged first solution, option off, no solution. 48 tests passing. **Not done:** timing on a large puzzle (the plan asked for it). Generating random 10–25 sized puzzles took far too long and was abandoned on request; instead measure with a real puzzle in phase 5 and decide there whether the UI defaults the uniqueness check to off.
 - 2026-12-20 – Step 2.7 done: `Grid`, `Tile`, `SetTile`, `VarTile`, `Possibilities`, `Constraint`, `PossiblitiesCalculator` and `Solver` are `internal`; the tests only use the public API (no `InternalsVisibleTo`). 48 tests passing. **Phase 2 is complete.** Working rule from the maintainer: make all file changes with the edit/create tools so they are visible as diffs in the IDE (no scripted rewrites with sed/python).
+- 2026-12-20 – Phase 3 done (3.1–3.3): `Kakuro.Ui` created with `dotnet new avalonia.mvvm -f net10.0 -m CommunityToolkit` (Avalonia 12.2.2, `Avalonia.Themes.Fluent2`, CommunityToolkit.Mvvm 8.4.2, `AvaloniaUI.DiagnosticsSupport` in Debug only), `ProjectReference` to `Kakuro`, compiled bindings on, added to `Kakuro.slnx`; launch config "Debug Kakuro.Ui" added. Template notes: it uses C# partial properties (`[ObservableProperty] public partial string X { get; set; }`), a reflection-based `ViewLocator` (not trim-friendly, see phase 7) and has no `ImplicitUsings`. `MainWindow` has a temporary "Solve sample" button + `MainViewModel.SolveSample` that solves the 5×5 sample; phase 4/5 replace it. Build: 0 warnings; 48 tests passing; the app starts without errors (the click on the button was **not** verified visually by the assistant).
