@@ -31,24 +31,34 @@ public static class GridConverter
             if (IsLineIgnorable(lines[i]))
                 continue;
 
-            if (!TryParseLine(i + 1, lines[i], problems, out int[] lineValues))
-                continue;
-
-            int y = lineValues[0];
-            int x = lineValues[1];
-            if (y < 0 || y >= dimensions || x < 0 || x >= dimensions)
-            {
-                problems.Add(Problem(i + 1, $"The position y={y}, x={x} is outside of the grid with dimensions {dimensions}."));
-                continue;
-            }
-
-            int downSum = lineValues[2];
-            int rightSum = lineValues[3];
-            setTiles.Add(new(x, y, rightSum, downSum));
+            if (TryParseSetTile(i + 1, lines[i], dimensions, problems, out SetTile setTile))
+                setTiles.Add(setTile);
         }
 
         grid = Grid.FromSetTiles(dimensions, setTiles);
         return new GridConversionResult(problems);
+    }
+
+    private static bool TryParseSetTile(int lineNumber, string line, int dimensions, List<string> problems, out SetTile setTile)
+    {
+        setTile = default!;
+
+        if (!TryParseLine(lineNumber, line, problems, out int[] values))
+            return false;
+
+        int y = values[0];
+        int x = values[1];
+        int downSum = values[2];
+        int rightSum = values[3];
+
+        if (y < 0 || y >= dimensions || x < 0 || x >= dimensions)
+        {
+            problems.Add(Problem(lineNumber, $"The position y={y}, x={x} is outside of the grid with dimensions {dimensions}."));
+            return false;
+        }
+
+        setTile = new SetTile(x, y, rightSum, downSum);
+        return true;
     }
 
     /// <summary>
