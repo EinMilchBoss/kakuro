@@ -41,12 +41,13 @@ public class Solver(Grid grid)
                 usedValues.Add(value);
         }
 
-        // Only the combinations that contain all used values can still be the answer.
-        // Everything they contain besides the used values is a candidate for the open tiles.
+        // A combination is only possible if every tile can get its own digit out of it.
+        // Tiles with a value have exactly one possibility left, so this also covers the used values.
+        // Everything the possible combinations contain, except the used values, is a candidate for the open tiles.
         Possibilities candidates = Possibilities.None();
         foreach (var combination in constraint.AllPossibilities)
         {
-            if (usedValues.All(combination.ContainsValue))
+            if (CanAssignDigits(constraint.VarTiles, combination))
                 candidates.AddAll(combination);
         }
         foreach (var usedValue in usedValues)
@@ -72,5 +73,40 @@ public class Solver(Grid grid)
         }
 
         return foundValue;
+    }
+
+    /// <summary>
+    /// Checks if every tile can get its own digit out of the combination,
+    /// using only digits the tile can still have.
+    /// </summary>
+    private static bool CanAssignDigits(IReadOnlyList<VarTile> tiles, Possibilities combination)
+    {
+        // Each entry is one way the tiles so far can use up digits (one bit per digit).
+        // Different tiles may end up with the same set, so a set keeps this small.
+        HashSet<short> usedDigitSets = [0];
+
+        foreach (var tile in tiles)
+        {
+            HashSet<short> nextDigitSets = [];
+            foreach (var usedDigits in usedDigitSets)
+            {
+                for (int digit = 1; digit <= 9; digit++)
+                {
+                    short bit = (short)(1 << digit);
+                    bool isFree = (usedDigits & bit) == 0;
+
+                    if (isFree && combination.ContainsValue(digit) && tile.Possibilities.ContainsValue(digit))
+                        nextDigitSets.Add((short)(usedDigits | bit));
+                }
+            }
+
+            // This tile can't get any digit, so the combination is impossible.
+            if (nextDigitSets.Count == 0)
+                return false;
+
+            usedDigitSets = nextDigitSets;
+        }
+
+        return true;
     }
 }

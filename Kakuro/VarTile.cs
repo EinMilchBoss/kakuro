@@ -9,5 +9,4 @@ public class VarTile(int x, int y, int? value = null) : Tile(x, y)
     {
         return $"  {Value?.ToString() ?? " "}  ";
     }
-
 }
