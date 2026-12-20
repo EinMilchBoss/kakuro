@@ -49,8 +49,6 @@ public class Grid
         List<Constraint> constraints = [];
         foreach (SetTile setTile in setTiles)
         {
-            Console.WriteLine($"{setTile.Y}, {setTile.X}");
-
             if (setTile.RightSum != 0)
                 constraints.Add(CreateRightConstraint(tiles, dimensions, setTile));
             if (setTile.DownSum != 0)
