@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="Puzzles\*.kkr" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="TestData\**\*.kkr" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

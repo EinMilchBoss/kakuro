@@ -30,13 +30,11 @@ public class SolverTests
         }
     }
 
-    [Theory]
-    [InlineData("3x3-two-solutions.kkr")]
-    [InlineData("5x5-full-block.kkr")]
-    public void Solve_PuzzleWithSeveralSolutions_FindsAValidSolution(string puzzle)
+    [Fact]
+    public void Solve_PuzzleWithSeveralSolutions_FindsAValidSolution()
     {
         // Arrange
-        Grid grid = LoadPuzzle(puzzle);
+        Grid grid = LoadPuzzle("5x5-full-block.kkr");
 
         // Act
         bool solved = new Solver(grid).Solve();
@@ -50,7 +48,7 @@ public class SolverTests
     public void Solve_PuzzleWithoutSolution_ReturnsFalse()
     {
         // Arrange
-        Grid grid = LoadPuzzle("3x3-unsolvable.kkr");
+        Grid grid = LoadPuzzle("5x5-unsolvable.kkr");
 
         // Act
         bool solved = new Solver(grid).Solve();
@@ -61,7 +59,7 @@ public class SolverTests
 
     private static Grid LoadPuzzle(string fileName)
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Puzzles", fileName);
+        string path = Path.Combine(AppContext.BaseDirectory, "TestData", "Solver", fileName);
 
         var result = GridConverter.ParseFromImport(path, out Grid grid);
 

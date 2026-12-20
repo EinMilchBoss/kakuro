@@ -1,5 +1,3 @@
-using System.Windows.Markup;
-
 namespace Kakuro;
 
 public static class GridConverter
@@ -13,8 +11,15 @@ public static class GridConverter
 
         List<string> problems = [];
 
-        string content = File.ReadAllText(path);
-        string[] lines = content.Split(Environment.NewLine);
+        string[] lines = File.ReadAllLines(path)
+            .Select(line => line.Trim())
+            .Where(line => !string.IsNullOrWhiteSpace(line) && !line.StartsWith('#'))
+            .ToArray();
+        if (lines.Length == 0)
+        {
+            problems.Add(Problem(1, "The file is empty."));
+            return new GridConversionResult(problems);
+        }
 
         if (!TryParseDimension(lines[0], problems, out int dimensions))
             return new GridConversionResult(problems);
@@ -22,11 +27,21 @@ public static class GridConverter
         List<SetTile> setTiles = [];
         for (int i = 1; i < lines.Length; i++)
         {
+            // Blank lines are allowed in general.
+            if (string.IsNullOrWhiteSpace(lines[i]))
+                continue;
+
             if (!TryParseLine(i + 1, lines[i], problems, out int[] lineValues))
                 continue;
 
             int y = lineValues[0];
             int x = lineValues[1];
+            if (y < 0 || y >= dimensions || x < 0 || x >= dimensions)
+            {
+                problems.Add(Problem(i + 1, $"The position y={y}, x={x} is outside of the grid with dimensions {dimensions}."));
+                continue;
+            }
+
             int downSum = lineValues[2];
             int rightSum = lineValues[3];
             setTiles.Add(new(x, y, rightSum, downSum));
@@ -38,7 +53,7 @@ public static class GridConverter
 
     private static bool TryParseDimension(string line, List<string> problems, out int dimensions)
     {
-        if (!int.TryParse(line, out dimensions) && dimensions >= MinDimensions)
+        if (!int.TryParse(line, out dimensions) || dimensions < MinDimensions)
         {
             problems.Add(Problem(1, $"The first line doesn't contain an integer for the dimensions of at least {MinDimensions}."));
             return false;
