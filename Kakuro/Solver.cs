@@ -4,52 +4,73 @@ public class Solver(Grid grid)
 {
     private readonly Grid _grid = grid;
 
-    public void Solve()
+    /// <summary>
+    /// Repeats the constraint pass until no new value is found.
+    /// Returns true if every tile has a value afterwards.
+    /// </summary>
+    public bool Solve()
     {
-        foreach (var constraint in _grid.Constraints)
+        bool progress;
+        do
         {
-            // Check if we can restrict the "all possibilities" of that constraint.
-            // TODO
-            List<int> unambiguousValues = [];
-            foreach (var varTile in constraint.VarTiles)
+            // We must find at least one new value for a tile.
+            // If not, we are stuck and we must abort.
+            progress = false;
+            foreach (var constraint in _grid.Constraints)
             {
-                if (varTile.Value != 0)
-                    unambiguousValues.Add(varTile.Value);
+                if (SolveConstraint(constraint))
+                    progress = true;
             }
+        } while (progress);
 
-
-
-            // Get all possible values based on the current constraint.
-            // TODO: Don't forget to remove the values that are already found! Each line has to have unique values!
-            Possibilities merged = MergeAll(constraint.AllPossibilities);
-
-            // Retain only the possible values from before that are also in the merged possibilties.
-            foreach (var varTile in constraint.VarTiles)
-            {
-                // Restrict possibilities further.
-                varTile.Possibilities.RetainAll(merged);
-
-
-                // The last possiblity left must be the correct value.
-                if (varTile.Possibilities.IsUnambiguous())
-                {
-                    // Assign value to the remaining possibility.
-                    varTile.Value = varTile.Possibilities.GetValues().Single();
-
-                    // Update possibilities for the same row and column.
-                    // TODO
-                }
-            }
-        }
+        // Check if we found a value for every var tile.
+        return _grid.Constraints
+            .All(c => c.VarTiles.All(t => t.Value != 0));
     }
 
-    private static Possibilities MergeAll(IReadOnlyList<Possibilities> allPossibilities)
+    /// <summary>
+    /// Narrows down the tiles of one constraint. Returns true if a new value was found.
+    /// </summary>
+    private static bool SolveConstraint(Constraint constraint)
     {
-        Possibilities merged = Possibilities.None();
-        foreach (var possiblities in allPossibilities)
+        // Each line has unique values, so the values already found are used up.
+        List<int> usedValues = [];
+        foreach (var varTile in constraint.VarTiles)
         {
-            merged.AddAll(possiblities);
+            if (varTile.HasValue)
+                usedValues.Add(varTile.Value);
         }
-        return merged;
+
+        // Only the combinations that contain all used values can still be the answer.
+        // Everything they contain besides the used values is a candidate for the open tiles.
+        Possibilities candidates = Possibilities.None();
+        foreach (var combination in constraint.AllPossibilities)
+        {
+            if (usedValues.All(combination.ContainsValue))
+                candidates.AddAll(combination);
+        }
+        foreach (var usedValue in usedValues)
+            candidates.RemoveValue(usedValue);
+
+        // Update possible values of all var tiles of the constraint.
+        // If only one remains, the value is unambiguous and can be assigned.
+        bool foundValue = false;
+        foreach (var varTile in constraint.VarTiles)
+        {
+            if (varTile.HasValue)
+                continue;
+
+            varTile.Possibilities.RetainAll(candidates);
+
+            // The last possibility left must be the correct value.
+            // Other constraints see it in the next pass, because tiles are shared between row and column.
+            if (varTile.Possibilities.IsUnambiguous())
+            {
+                varTile.Value = varTile.Possibilities.GetValues().Single();
+                foundValue = true;
+            }
+        }
+
+        return foundValue;
     }
 }

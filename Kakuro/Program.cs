@@ -15,6 +15,10 @@ public static class Program
         PrintGrid(grid);
         PrintConstraints(grid.Constraints);
 
+        bool solved = new Solver(grid).Solve();
+        Console.WriteLine(solved ? "Solved:" : "Could not solve completely:");
+        PrintGrid(grid);
+
         return 0;
     }
 
