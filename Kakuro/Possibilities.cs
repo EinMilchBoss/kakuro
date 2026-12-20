@@ -7,11 +7,15 @@ public record class Possibilities : IPrintable
     private const int MinValue = 1;
     private const int MaxValue = 9;
     private const ushort AllPossibilities = 0b111111111;
+    private const ushort NoPossibilities = 0b000000000;
 
     private ushort _bits;
 
     public static Possibilities All() =>
         new(AllPossibilities);
+
+    public static Possibilities None() =>
+        new(NoPossibilities);
 
     public Possibilities(IEnumerable<int> values)
     {
@@ -23,6 +27,10 @@ public record class Possibilities : IPrintable
     {
         _bits = bits;
     }
+
+    public bool IsUnambiguous() =>
+        // We check if the value is a power of two.
+        _bits > 0 && (_bits & (_bits - 1)) == 0;
 
     public IEnumerable<int> GetValues()
     {
@@ -55,21 +63,22 @@ public record class Possibilities : IPrintable
         _bits &= (ushort)~(1 << (value - 1));
     }
 
-    public void RetainIntersection(Possibilities other)
+    public void RetainAll(Possibilities other)
     {
-        for (int value = MinValue; value <= MaxValue; value++)
-        {
-            if (!other.ContainsValue(value))
-                RemoveValue(value);
-        }
+        _bits &= other._bits;
     }
+
+    public void AddAll(Possibilities other)
+    {
+        _bits |= other._bits;
+    }
+
+    public string Print() =>
+        string.Join(", ", GetValues());
 
     private static void ThrowIfInvalidValue(int value)
     {
         if (value is < MinValue or > MaxValue)
             throw new ArgumentOutOfRangeException(nameof(value));
     }
-
-    public string Print() =>
-        string.Join(", ", GetValues());
 }

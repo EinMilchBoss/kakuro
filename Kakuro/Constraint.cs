@@ -6,7 +6,7 @@ public class Constraint(int sum, IReadOnlyList<VarTile> varTiles) : IPrintable
 {
     public int Sum { get; } = sum;
     public IReadOnlyList<VarTile> VarTiles { get; } = varTiles;
-    private List<Possibilities> AllPossibilities { get; } =
+    public List<Possibilities> AllPossibilities { get; } =
         PossiblitiesCalculator.CalculatePossibilities(sum, varTiles.Count);
 
     public string Print()
