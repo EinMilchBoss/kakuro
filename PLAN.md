@@ -263,7 +263,7 @@ Do these in order; keep tests green. Rewrite the existing tests to the new API a
   Tests: validator tests built from `PuzzleDefinition`s directly (each rule 1–6, including that rule 6 is a warning);
   the existing `GridConverterTests` become `PuzzleFileTests` (read fixture text with `File.ReadAllText`).
   *Done when:* all converter/parse expectations still hold and validator tests pass.
-- [ ] **2.3 `PuzzleFile.Serialize`.** Implement the v2 writer (see 4.3). Test: round trip
+- [x] **2.3 `PuzzleFile.Serialize`.** Implement the v2 writer (see 4.3). Test: round trip
   `Parse(Serialize(p))` equals `p` for a square and a rectangular puzzle (compare rows, columns and clues).
   *Done when:* round-trip tests pass.
 - [ ] **2.4 `KakuroSolver` façade + `SolveResult`.** Wrap the existing `Solver`: validate (throw `ArgumentException`
@@ -432,3 +432,4 @@ Append a line per finished step or notable decision (date, step id, note).
 - 2026-12-20 – Follow-up to 2.2: added `Position` (`readonly record struct`) and `Clue.Position`; `PuzzleIssue` is now `(Severity, Message, Position? = null, Direction? = null)`; `Runs.Find` returns `List<Position>`; `Tile`/`SetTile`/`VarTile`/`Grid` use `Row, Column` (properties `Row`/`Column` instead of `X`/`Y`) and `SetTile` takes `(row, column, downSum, rightSum)`. 37 tests passing.
 - 2026-12-20 – Tooling note: after renaming `kakuro.csproj` (via `Kakuro.tmp.csproj`) the C# Dev Kit workspace stopped loading the `Kakuro` project (see `C# Dev Kit.log`: "Failed to sync solution for delete of Kakuro.tmp.csproj"), which showed up as false red squiggles in the test project. Fix: "Developer: Reload Window" in VS Code. The CLI build/tests were never affected.
 - 2026-12-20 – `Clue` is now `Clue(Position Position, int DownSum, int RightSum)` (no convenience constructor; call sites use `new(new(row, column), downSum, rightSum)`); there are no separate `Row`/`Column` properties (single source of truth for the location). 37 tests passing.
+- 2026-12-20 – Step 2.3 done: `PuzzleFile.Serialize` writes `ROWS,COLUMNS` and all clues (sorted by row, column, invariant culture, `\n` line ends, no validation). Tests: exact output and parse → serialize → parse round trip for `5x5-unique`, `rectangular-5x7`, `rectangular-7x5`. 41 tests passing.

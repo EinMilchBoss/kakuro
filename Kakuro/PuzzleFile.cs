@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+
 namespace Kakuro;
 
 public sealed record PuzzleParseResult(PuzzleDefinition? Puzzle, IReadOnlyList<string> Problems)
@@ -55,6 +58,25 @@ public static class PuzzleFile
         return problems.Count > 0
             ? new PuzzleParseResult(null, problems)
             : new PuzzleParseResult(puzzle, problems);
+    }
+
+    /// <summary>
+    /// Writes the size as "rows,columns" and then every clue, sorted by row and column.
+    /// Clues without sums are written as well, because every position that is not listed is a white cell.
+    /// The puzzle is written as it is, without validating it.
+    /// </summary>
+    public static string Serialize(PuzzleDefinition puzzle)
+    {
+        StringBuilder sb = new();
+        sb.AppendLine(CultureInfo.InvariantCulture, $"{puzzle.Rows},{puzzle.Columns}");
+
+        IEnumerable<Clue> sortedClues = puzzle.Clues
+            .OrderBy(clue => clue.Position.Row)
+            .ThenBy(clue => clue.Position.Column);
+        foreach (Clue clue in sortedClues)
+            sb.AppendLine(CultureInfo.InvariantCulture, $"{clue.Position.Row},{clue.Position.Column},{clue.DownSum},{clue.RightSum}");
+
+        return sb.ToString();
     }
 
     /// <summary>
