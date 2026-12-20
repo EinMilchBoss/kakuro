@@ -1,0 +1,421 @@
+# Kakuro Solver – Implementation Plan
+
+This document is the single source of truth for turning this repository into
+a **Kakuro solver library** plus a **Windows-friendly desktop UI**. It is written
+so that a fresh session (human or AI) can pick it up without any other context.
+
+## 0. How to use this document
+
+- Work through the phases **in order**. Every step has a checkbox and a
+  "Done when" criterion. Tick the box (`- [x]`) in the same commit that
+  completes the step.
+- Keep the build and tests green after **every** step (`dotnet build`,
+  `dotnet test`, see [section 6](#6-conventions-and-commands)).
+- Prefer one commit per step. Commit messages in this repo are short
+  imperative sentences ending with a period, e.g. `Add rectangular grid support.`
+- If a decision in here turns out to be wrong, change the plan first, then the
+  code, and note it in the [status log](#9-status-log).
+- Signatures in code blocks are **sketches**. Adjust names and details if
+  something fits the code better, but keep the intent.
+
+## 1. Goal
+
+A person has a Kakuro puzzle from a quiz pamphlet or book and wants to verify /
+solve it on their **Windows** machine. The app must make this quick:
+
+1. Pick the grid size (rows × columns).
+2. Mark black cells and type the clue sums (down / right).
+3. Press **Solve** and see the solved puzzle.
+
+Requirements:
+
+- **No big installation** for end users: a single self-contained `.exe`
+  (no .NET install, no installer).
+- All business logic lives in the **`Kakuro` class library**. The UI is a thin
+  layer on top (`Kakuro.Ui`).
+- There is **no CLI**. End users never use it, so it gets removed.
+
+## 2. Decisions (already made, do not re-discuss)
+
+| Topic | Decision |
+|---|---|
+| UI framework | **Avalonia 12** (latest stable on NuGet: `12.2.2`), desktop only. Reason: cross-platform, so it can be developed and run on the maintainer's **macOS** machine while shipping to Windows. WPF/WinForms were rejected because they can't run on macOS. MAUI/Uno are too heavy. Blazor WASM may become a second front-end later, but is out of scope. |
+| UI pattern | **MVVM** with **CommunityToolkit.Mvvm** (`8.4.x`). View models must not depend on Avalonia types so they stay unit-testable. |
+| Target framework | **`net10.0`** (LTS) for every project. Avalonia 12 supports it. |
+| Grid shape | **Rectangular** grids (`rows × columns`) are supported everywhere, not only square ones. |
+| CLI | **Removed entirely** (no `Program.cs`, no console printing, no `Print()` methods). |
+| Distribution | Self-contained, single-file `win-x64` publish. Windows 10 (1607+) / 11. |
+| Dev machine | macOS. Installed SDKs: .NET 10.0.405 and 11.0.101 (both build `net10.0`). |
+
+## 3. Current state (baseline before this plan)
+
+### 3.1 Repository layout
+
+```
+Kakuro/                 console app (OutputType Exe, net11.0) – will become the library
+  Constraint.cs         a "run" of white cells with a sum + its possible digit sets
+  Grid.cs               tile matrix + constraints; Grid.FromSetTiles(dimensions, setTiles)
+  GridConversionResult.cs  success flag + list of problem strings
+  GridConverter.cs      parses a .kkr FILE PATH into a Grid and validates it
+  IPrintable.cs         console printing (to be removed)
+  Possibilities.cs      9-bit set of digits 1..9
+  PossibilitiesCalculator.cs  class is named `PossiblitiesCalculator` (typo is pre-existing)
+  Program.cs            console entry point (to be removed)
+  SetTile.cs / VarTile.cs / Tile.cs
+  Solver.cs             constraint propagation + iterative backtracking
+  kakuro.csproj         NOTE: lowercase file name on disk
+Kakuro.Tests/           xUnit tests (19 tests, all passing at baseline), net11.0
+  GridConverterTests.cs, SolverTests.cs
+  TestData/GridConverter/*.kkr, TestData/Solver/*.kkr   (copied to output dir)
+test.kkr                sample input of the console app (to be removed)
+.vscode/tasks.json      builds Kakuro/Kakuro.csproj
+.vscode/launch.json     "Debug Kakuro" launch config (already points at net10.0)
+```
+
+There is **no solution file** and **no README** yet.
+
+### 3.2 Terminology and traps
+
+- **Black cell / clue cell** = `SetTile` (has `DownSum` and `RightSum`; `0` means "no clue").
+  A `SetTile` with both sums `0` is a plain black cell.
+- **White cell / fill-in cell** = `VarTile` (holds `Possibilities`; `Value` is non-null when exactly one digit is left).
+- **Run / constraint** = `Constraint(sum, varTiles)`: consecutive white cells to the right of
+  (or below) a clue cell, ending at a black cell or the grid border. Digits in a run are unique and add up to `sum`.
+- Coordinates: `y` = row, `x` = column, both 0-based. `grid[y, x]` indexer.
+- **Argument-order trap:** the `.kkr` clue line is `y,x,downSum,rightSum`, but the
+  constructor is `SetTile(x, y, rightSum, downSum)`.
+- Every position **not** listed in a `.kkr` file is a white cell. Black cells without
+  clues must be listed explicitly (`0,0,0,0`).
+- `Solver` mutates the `VarTile`s of the `Grid` it was given and returns only `bool`
+  (`true` = every white cell inside a run has a value, `false` = no solution).
+  White cells that belong to **no** run are never filled (they are not in `_varTiles`).
+- The "no digit repeats in a run" rule is only enforced for runs that have a clue.
+- Run detection is implemented twice today: `Grid.CreateConstraint` and
+  `GridConverter.CountVarTiles`. Avoid keeping two copies after the refactor.
+- All dimension logic assumes a square grid (`Grid.Dimensions`, `GridConverter` bounds checks,
+  `Grid.CreateConstraint` limit).
+
+### 3.3 Current `.kkr` file format (v1)
+
+```
+# comments start with '#', blank lines and surrounding whitespace are ignored
+5                     <- first non-ignorable line: grid dimension (integer >= 5)
+0,0,0,0               <- y,x,downSum,rightSum  (one line per black cell)
+0,3,19,0
+1,2,11,16
+```
+
+Current validation (must keep working; existing tests assert these, including line numbers):
+
+- dimension line missing / not an integer / `< 5`
+- clue line does not have exactly 4 integers
+- position outside the grid
+- duplicate position (message mentions both line numbers)
+- a clue with **no** white cells to fill
+- a sum that cannot be reached with N different digits 1–9 (this also covers runs longer than 9 cells)
+- problems carry the prefix `Line N: ` (1-based file line)
+
+## 4. Target architecture
+
+### 4.1 Projects
+
+```
+Kakuro.slnx                    (created with `dotnet new sln -n Kakuro`; .NET 10 SDK defaults to .slnx)
+Kakuro/                        class library, net10.0, NO UI/console/file-dialog concerns
+Kakuro.Tests/                  xUnit tests for the library, net10.0
+Kakuro.Ui/                     Avalonia desktop app (WinExe), net10.0, references Kakuro
+Kakuro.Ui.Tests/               xUnit tests for the view models, net10.0 (created in phase 4)
+```
+
+### 4.2 Public API of the library (sketch)
+
+The UI talks to the library only through this surface. Everything else becomes
+`internal` (`Grid`, `Tile`, `SetTile`, `VarTile`, `Possibilities`, `Constraint`,
+`PossiblitiesCalculator`, the old `Solver`). Tests use the public API; only add
+`InternalsVisibleTo("Kakuro.Tests")` if a test truly needs internals.
+
+```csharp
+namespace Kakuro;
+
+public static class PuzzleLimits { public const int MinSize = 5; public const int MaxSize = 30; } // per axis
+
+// A black cell. Row/Column 0-based. A sum of 0 means "no clue in that direction".
+public sealed record Clue(int Row, int Column, int DownSum, int RightSum);
+
+public sealed record PuzzleDefinition(int Rows, int Columns, IReadOnlyList<Clue> Clues);
+// Every cell that is not a Clue is a white cell.
+
+public enum IssueSeverity { Error, Warning }
+public enum ClueDirection { Down, Right }
+public sealed record PuzzleIssue(
+    IssueSeverity Severity, int? Row, int? Column, ClueDirection? Direction, string Message);
+
+public static class PuzzleValidator
+{
+    public static IReadOnlyList<PuzzleIssue> Validate(PuzzleDefinition puzzle);
+}
+
+public sealed record PuzzleParseResult(PuzzleDefinition? Puzzle, IReadOnlyList<string> Problems)
+{ public bool IsSuccess => Puzzle is not null && Problems.Count == 0; }
+
+public static class PuzzleFile            // replaces GridConverter / GridConversionResult
+{
+    public static PuzzleParseResult Parse(string text);     // text, not a path: UI file pickers give streams
+    public static string Serialize(PuzzleDefinition puzzle);
+}
+
+public enum SolveStatus { Solved, NoSolution }
+
+public sealed class SolveResult
+{
+    public SolveStatus Status { get; }
+    public bool? IsUnique { get; }           // null when uniqueness was not checked
+    public int Rows { get; }
+    public int Columns { get; }
+    public int? this[int row, int column] { get; }   // null for black cells, uncovered white cells and NoSolution
+}
+
+public sealed record SolveOptions(bool CheckUniqueness = true);
+
+public static class KakuroSolver
+{
+    // Throws ArgumentException if the puzzle has validation ERRORS (callers validate first),
+    // throws OperationCanceledException when cancelled.
+    public static SolveResult Solve(
+        PuzzleDefinition puzzle, SolveOptions? options = null, CancellationToken cancellationToken = default);
+}
+```
+
+### 4.3 File format v2 (backward compatible)
+
+Only the size line changes:
+
+```
+5          <- square: 5 rows, 5 columns   (old files keep working)
+5,8        <- rectangular: ROWS,COLUMNS    (same y,x order as the clue lines)
+```
+
+- Min 5 and max 30 per axis (`PuzzleLimits`); the old minimum of 5 stays.
+- `Serialize` always writes `ROWS,COLUMNS`, then every black cell (including plain
+  ones) as `y,x,downSum,rightSum`, sorted by row then column.
+- Clue lines and comments are unchanged.
+
+### 4.4 Validation rules (`PuzzleValidator`)
+
+Errors (block solving; same rules as today plus geometry):
+
+1. Rows/Columns outside `PuzzleLimits`.
+2. Clue outside the grid.
+3. Two clues at the same position.
+4. A sum with no white cells to fill (`"The right sum 5 has no tiles to fill."`).
+5. A sum that can't be reached with N different digits 1–9.
+
+Warning (does **not** block solving or parsing):
+
+6. A white cell that is part of **no** run (neither a right nor a down clue covers it). It would stay empty,
+   and is almost always a forgotten black cell. This must be a warning, because existing test fixtures
+   such as `trailing-newline.kkr` (one black cell, 24 white cells) must still parse successfully.
+
+`PuzzleFile.Parse` keeps its own syntax checks and duplicate-position message (it knows line numbers),
+then maps validator issues back to lines via `(Row, Column) → line number` and prefixes `Line N: `.
+Problems are ordered by line number. Warnings are not reported as parse problems.
+
+## 5. Phases
+
+### Phase 1 – Restructure repository (no behaviour change)
+
+- [ ] **1.1 Fix csproj file name casing.** `git mv Kakuro/kakuro.csproj Kakuro/Kakuro.tmp.csproj && git mv Kakuro/Kakuro.tmp.csproj Kakuro/Kakuro.csproj`
+  (two steps because macOS is case-insensitive). *Done when:* `git ls-files` shows `Kakuro/Kakuro.csproj` and the build works.
+- [ ] **1.2 Target `net10.0`.** In `Kakuro/Kakuro.csproj` and `Kakuro.Tests/Kakuro.Tests.csproj` set `<TargetFramework>net10.0</TargetFramework>`.
+  Remove `<OutputType>Exe</OutputType>` from the library. *Done when:* `dotnet test Kakuro.Tests/Kakuro.Tests.csproj` passes (19 tests).
+- [ ] **1.3 Remove CLI code.** Delete `Kakuro/Program.cs`, `Kakuro/IPrintable.cs`, root `test.kkr`
+  (it duplicates `TestData/Solver/5x5-unique.kkr`). Remove every `Print()` method and the
+  `: IPrintable` base from `Tile`, `SetTile`, `VarTile`, `Constraint`, `Possibilities`, and any
+  `using System.Text;` that becomes unused. *Done when:* build + tests pass and `grep -rn "Print\|IPrintable\|Console\." Kakuro` finds nothing.
+- [ ] **1.4 Add the solution file.** `dotnet new sln -n Kakuro` then `dotnet sln add Kakuro/Kakuro.csproj Kakuro.Tests/Kakuro.Tests.csproj`.
+  *Done when:* `dotnet build` and `dotnet test` at the repo root work.
+- [ ] **1.5 Update VS Code config.** `.vscode/tasks.json`: build the solution instead of the single csproj (add a `test` task).
+  `.vscode/launch.json`: remove the "Debug Kakuro" config (a library can't be launched; Phase 3 adds a UI config).
+  *Done when:* the default build task works.
+
+### Phase 2 – Make the library UI-ready (rectangular, structured API, immutable results)
+
+Do these in order; keep tests green. Rewrite the existing tests to the new API as you go,
+**preserving what they assert** (including line numbers in messages).
+
+- [ ] **2.1 Rectangular grids in the internals.** `Grid.Dimensions` → `Rows` + `Columns`;
+  `Grid.CreateConstraint` limit: right runs use `Columns - x`, down runs use `Rows - y`;
+  `GridConverter` bounds checks and `CountVarTiles` use rows/columns.
+  Support the v2 size line (`N` or `ROWS,COLUMNS`, see 4.3), update its error message, and add `PuzzleLimits`.
+  Tests: new fixtures in `TestData/GridConverter/` (e.g. `rectangular-size.kkr`, `rectangular-out-of-range.kkr` where
+  a position valid for the longer axis is rejected for the shorter one, `size-too-large.kkr`) and a rectangular solver
+  fixture (e.g. 5 rows × 7 columns; build it by choosing a filled solution, deriving the clues, and asserting
+  `AssertAllConstraintsHold` rather than an exact grid).
+  *Done when:* all old tests pass (with `Dimensions` assertions adapted) and the new rectangular tests pass.
+- [ ] **2.2 `PuzzleDefinition`, `Clue`, `PuzzleValidator`.** Implement the types from 4.2 and the rules from 4.4.
+  Build the `Grid` from a validated `PuzzleDefinition` (e.g. `Grid.FromPuzzle`) so run detection exists **once**;
+  the validator should reuse it rather than re-implementing `CountVarTiles`.
+  Re-point the file parser (now `PuzzleFile.Parse(string text)`, replacing `GridConverter` + `GridConversionResult`) to
+  produce a `PuzzleDefinition` and use the validator, keeping the `Line N: ` messages (see 4.4).
+  Tests: validator tests built from `PuzzleDefinition`s directly (each rule 1–6, including that rule 6 is a warning);
+  the existing `GridConverterTests` become `PuzzleFileTests` (read fixture text with `File.ReadAllText`).
+  *Done when:* all converter/parse expectations still hold and validator tests pass.
+- [ ] **2.3 `PuzzleFile.Serialize`.** Implement the v2 writer (see 4.3). Test: round trip
+  `Parse(Serialize(p))` equals `p` for a square and a rectangular puzzle (compare rows, columns and clues).
+  *Done when:* round-trip tests pass.
+- [ ] **2.4 `KakuroSolver` façade + `SolveResult`.** Wrap the existing `Solver`: validate (throw `ArgumentException`
+  on errors), build the grid, solve, copy values into an immutable `SolveResult`. The façade never exposes `Grid`/`VarTile`.
+  Rewrite `SolverTests` to go through `PuzzleFile.Parse` → `KakuroSolver.Solve` → `result[row, column]`
+  (the expected `int?[,]` in the current `Solve_UniquePuzzle_FindsTheOnlySolution` stays valid).
+  *Done when:* the three existing solver scenarios (unique, several solutions, unsolvable) pass through the public API.
+- [ ] **2.5 Cancellation.** Pass the `CancellationToken` into the solver; call `ThrowIfCancellationRequested()` in
+  the guess loop and once per propagation pass. Test with an already-cancelled token
+  (`Assert.Throws<OperationCanceledException>`).
+  *Done when:* the test passes and normal solves are unaffected.
+- [ ] **2.6 Uniqueness check.** With `SolveOptions.CheckUniqueness` (default `true`): after the first solution, keep
+  backtracking (treat the found solution as a failure) until a second solution is found or the search space is exhausted.
+  `IsUnique = false` as soon as a second one exists. When the option is off, `IsUnique` is `null`.
+  Tests: `5x5-unique.kkr` → `IsUnique == true`; `5x5-full-block.kkr` → `false`; option off → `null`.
+  Measure the time on a large puzzle (e.g. 20×20, see risks) — if it is slow, keep the option but let the UI default to off.
+  *Done when:* tests pass and timing is noted in the status log.
+- [ ] **2.7 Lock down the public surface.** Make everything not listed in 4.2 `internal`
+  (`Grid`, `Tile`, `SetTile`, `VarTile`, `Possibilities`, `Constraint`, `PossiblitiesCalculator`, old `Solver`).
+  Fix tests that still touch internals by going through the public API.
+  *Done when:* the build and all tests pass with no public type outside 4.2 (check with `dotnet build` and a quick review).
+
+### Phase 3 – UI project skeleton
+
+- [ ] **3.1 Create the Avalonia app.** Install templates: `dotnet new install Avalonia.Templates`; check the names with
+  `dotnet new list avalonia`; create the MVVM template named `Kakuro.Ui` in `Kakuro.Ui/` (desktop only; no mobile/browser heads).
+  Set `<TargetFramework>net10.0</TargetFramework>`, keep nullable + implicit usings, add a `ProjectReference` to `../Kakuro/Kakuro.csproj`,
+  add the project to `Kakuro.slnx`. Make sure `CommunityToolkit.Mvvm` is referenced (add it if the template does not) and that
+  compiled bindings are on (`<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>`, `x:DataType` on views).
+  *Done when:* `dotnet run --project Kakuro.Ui` opens a window on macOS and `dotnet build` of the whole solution passes.
+- [ ] **3.2 VS Code launch config.** Add a launch configuration for `Kakuro.Ui` (`coreclr`, program `Kakuro.Ui/bin/Debug/net10.0/Kakuro.Ui.dll`)
+  and a `dotnet build` pre-launch task. *Done when:* F5 starts the app.
+- [ ] **3.3 Prove the library link.** Temporarily show something from the library in the main window (e.g. solve the
+  5×5 sample from section 7 on button click) to prove the reference works; replace it in phase 4/5.
+  *Done when:* the sample solution is visible in the window.
+
+### Phase 4 – Grid editor
+
+Create `Kakuro.Ui.Tests` (xUnit, `net10.0`, references `Kakuro.Ui` and `Kakuro`) at the start of this phase and add it to the solution.
+Put logic in view models so it can be tested without a UI. File dialogs and other UI services go behind small interfaces
+(e.g. `IFilePickerService`) implemented in the view layer.
+
+- [ ] **4.1 View models.**
+  - `CellViewModel`: `Row`, `Column`, `IsBlack`, `DownSum` (`int?`), `RightSum` (`int?`), `Value` (`int?`, solution digit),
+    `HasError`, `ErrorMessage`, `IsSelected`.
+  - `MainViewModel`: `Rows`, `Columns` (bounded by `PuzzleLimits`), `Cells` (flat `ObservableCollection<CellViewModel>`, row-major),
+    `SelectedCell`, plus methods to build a `PuzzleDefinition` from the cells and to load a `PuzzleDefinition` into the cells.
+  - New grid: row 0 and column 0 are black (standard Kakuro), everything else white. Resizing keeps existing cells that still fit,
+    new cells are white, and any displayed solution is cleared.
+  - Any edit of a clue or cell type clears a displayed solution.
+  *Done when:* view-model tests cover resize behaviour, building the `PuzzleDefinition` and clearing the solution on edit.
+- [ ] **4.2 Grid rendering.** `ItemsControl` with a `UniformGrid` panel (`Columns` bound to `MainViewModel.Columns`) inside a
+  `ScrollViewer`; fixed square cells (≈ 44 px). White cell: light background, shows `Value` if solved.
+  Black cell: dark background, diagonal line, down sum bottom-left, right sum top-right (standard Kakuro notation).
+  Selected cell has a visible border. Error cells have a red border/tooltip.
+  *Done when:* resizing from 5×5 to 12×20 shows the right grid and scrolls when large.
+- [ ] **4.3 Fast entry.** Top bar: NumericUpDown for rows and columns (`PuzzleLimits.MinSize..MaxSize`).
+  Keyboard: arrow keys move the selection; `B` toggles black ↔ white; on a black cell, typing a digit starts editing the **down**
+  sum, `Tab` switches to the **right** sum, `Enter` commits and moves one cell to the right, `Esc` cancels. Mouse: click selects.
+  Sums accept empty or 1–45. This is the key usability feature, so test it manually with the sample puzzle (typing a whole
+  5×5 should take well under a minute).
+  *Done when:* the 5×5 sample from section 7 can be entered with the keyboard only.
+- [ ] **4.4 Live validation.** After every change run `PuzzleValidator.Validate`; mark the affected cells (clue cell for clue
+  issues, the white cell for rule 6) and show a collapsible list "N problems" with the messages. Errors disable **Solve**;
+  warnings don't. *Done when:* a clue without white cells, an unreachable sum and an uncovered white cell are each flagged on the right cell.
+
+### Phase 5 – Solving
+
+- [ ] **5.1 Solve command.** Async command (`CommunityToolkit.Mvvm` `[RelayCommand(IncludeCancelCommand = true)]`) that runs
+  `KakuroSolver.Solve` in `Task.Run` with a `CancellationToken`, shows a busy indicator and a **Cancel** button, and disables editing while running.
+  *Done when:* the UI stays responsive during a long solve and cancel works.
+- [ ] **5.2 Show the result.** Write `SolveResult` values into the cells. Status line messages:
+  solved + unique / solved but **multiple solutions** exist (the puzzle is probably mistyped or badly designed) /
+  **no solution** (check your clues) / cancelled. *Done when:* each of the four outcomes shows a clear message.
+- [ ] **5.3 Clean-up commands.** "Clear solution" (keeps clues) and "New grid" (reset to the default layout, with a confirmation
+  if the user entered something). *Done when:* both work and are covered by view-model tests.
+
+### Phase 6 – Persistence and polish
+
+- [ ] **6.1 Open / Save `.kkr`.** Toolbar buttons + `Ctrl+O` / `Ctrl+S` using Avalonia's `StorageProvider` through an interface.
+  Open uses `PuzzleFile.Parse` and shows the parse problems (with line numbers) in a dialog on failure; Save uses `PuzzleFile.Serialize`.
+  *Done when:* the fixtures in `Kakuro.Tests/TestData/Solver/` open and solve, and a saved file reopens identically.
+- [ ] **6.2 "Check my entries" (optional).** Let the user type their own digits in white cells and compare with the solution
+  (mark differing cells). Only do this if the earlier phases are finished and stable.
+- [ ] **6.3 Polish.** Window title ("Kakuro Solver"), app icon, minimum window size, sensible default window size,
+  keyboard shortcut for Solve, friendly error message if the solver throws unexpectedly.
+
+### Phase 7 – Packaging and CI
+
+- [ ] **7.1 Publish command.** Verify locally (works from macOS):
+  `dotnet publish Kakuro.Ui -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true`
+  and put the settings into the `.csproj` (or a publish profile) so the command is short. Do **not** enable trimming at first
+  (Avalonia + trimming needs extra care); evaluate `EnableCompressionInSingleFile`/trimming only if the size matters.
+  *Done when:* a single `Kakuro.Ui.exe` is produced.
+- [ ] **7.2 Test on real Windows.** Copy the `.exe` to a Windows machine/VM **without .NET installed** and solve the sample.
+  Expect a SmartScreen warning for an unsigned exe ("More info → Run anyway"); document it.
+  *Done when:* it runs there.
+- [ ] **7.3 CI.** `.github/workflows/ci.yml`: Ubuntu, `actions/setup-dotnet` with `10.0.x`, `dotnet build`, `dotnet test`
+  (this is why step 1.1 matters). Release workflow on tags `v*`: publish `win-x64`, zip the exe, attach to a GitHub release.
+  Look up current action versions when writing the files. *Done when:* CI is green and a tagged build produces a downloadable exe.
+- [ ] **7.4 README.** Short `README.md`: what it is, download + run on Windows (incl. SmartScreen note), how to enter a puzzle,
+  the `.kkr` format (section 4.3), how to build/test/publish. *Done when:* a new user can follow it without help.
+
+## 6. Conventions and commands
+
+- C#: file-scoped namespaces, primary constructors where already used, collection expressions (`[]`), nullable enabled,
+  implicit usings. Comments explain the *why* in plain English and are sparse (see `Solver.cs` for the existing style).
+- Tests: xUnit 2.9.3, `[Fact]`/`[Theory]`, `// Arrange` `// Act` `// Assert` blocks, names like
+  `Method_Scenario_Expectation`. `.kkr` fixtures live in `Kakuro.Tests/TestData/<Area>/` and are copied to the output directory
+  (`<None Include="TestData\**\*.kkr" CopyToOutputDirectory="PreserveNewest" />`).
+  Add tests for new behaviour only; don't duplicate cases.
+- Commands (run from the repo root):
+  - `dotnet build`
+  - `dotnet test` (baseline before this plan: **19 passed**, output language is German on the maintainer's machine)
+  - `dotnet run --project Kakuro.Ui`
+- Never commit build output (`bin/`, `obj/` are already ignored via `.gitignore`).
+
+## 7. Manual test puzzle (5×5, unique solution)
+
+File `Kakuro.Tests/TestData/Solver/5x5-unique.kkr`. Row/column 0-based. `↓` = down sum, `→` = right sum, `■` = plain black cell,
+`.` = white cell.
+
+```
+        c0     c1     c2        c3      c4
+r0      ■      ■      ■         ↓19     ↓21
+r1      ■      ↓13    ↓11 →16   .       .
+r2      →10    .      .         .       .
+r3      →21    .      .         .       .
+r4      →17    .      .         ■       ■
+```
+
+Expected solution (`-` = black cell):
+
+```
+- - - - -
+- - - 7 9
+- 1 2 3 4
+- 3 1 9 8
+- 9 8 - -
+```
+
+## 8. Risks and open points
+
+- **Solver speed on large puzzles.** Large grids (e.g. 20×30) may take long with plain backtracking, and the uniqueness check
+  explores more of the search tree. That's why cancellation (2.5) exists and why `CheckUniqueness` is optional.
+  Measure in 2.6; if needed, improve the solver later (not part of this plan).
+- **Avalonia 12 template details** may differ from older docs (project layout, package names). Verify with
+  `dotnet new list avalonia` and the official docs at <https://docs.avaloniaui.net> instead of assuming Avalonia 11 behaviour.
+- **Single-file + Avalonia native libraries:** needs `IncludeNativeLibrariesForSelfExtract=true`; the first start extracts
+  native files, so first launch may be slightly slower.
+- **Unsigned exe:** Windows SmartScreen will warn. Code signing is out of scope.
+- **Pre-existing typo** `PossiblitiesCalculator` is intentionally left alone unless the class is touched anyway.
+
+## 9. Status log
+
+Append a line per finished step or notable decision (date, step id, note).
+
+- 2026-12-20 – Plan created. Baseline: 19 tests passing on `net11.0`; no solution file; no CI; no README.
