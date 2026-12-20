@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Kakuro.Tests/Kakuro.Tests.csproj" />
+  <Project Path="Kakuro/Kakuro.csproj" />
+</Solution>

@@ -1,9 +1,8 @@
 using System.Numerics;
-using System.Text;
 
 namespace Kakuro;
 
-public record class Possibilities : IPrintable
+public record class Possibilities
 {
     private const int MinValue = 1;
     private const int MaxValue = 9;
@@ -79,9 +78,6 @@ public record class Possibilities : IPrintable
     {
         _bits |= other._bits;
     }
-
-    public string Print() =>
-        string.Join(", ", GetValues());
 
     private static void ThrowIfInvalidValue(int value)
     {

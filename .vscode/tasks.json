@@ -7,11 +7,25 @@
             "command": "dotnet",
             "args": [
                 "build",
-                "${workspaceFolder}/Kakuro/Kakuro.csproj"
+                "${workspaceFolder}/Kakuro.slnx"
             ],
             "problemMatcher": "$msCompile",
             "group": {
                 "kind": "build",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "test",
+            "type": "process",
+            "command": "dotnet",
+            "args": [
+                "test",
+                "${workspaceFolder}/Kakuro.slnx"
+            ],
+            "problemMatcher": "$msCompile",
+            "group": {
+                "kind": "test",
                 "isDefault": true
             }
         }

@@ -224,17 +224,17 @@ Problems are ordered by line number. Warnings are not reported as parse problems
 
 ### Phase 1 – Restructure repository (no behaviour change)
 
-- [ ] **1.1 Fix csproj file name casing.** `git mv Kakuro/kakuro.csproj Kakuro/Kakuro.tmp.csproj && git mv Kakuro/Kakuro.tmp.csproj Kakuro/Kakuro.csproj`
+- [x] **1.1 Fix csproj file name casing.** `git mv Kakuro/kakuro.csproj Kakuro/Kakuro.tmp.csproj && git mv Kakuro/Kakuro.tmp.csproj Kakuro/Kakuro.csproj`
   (two steps because macOS is case-insensitive). *Done when:* `git ls-files` shows `Kakuro/Kakuro.csproj` and the build works.
-- [ ] **1.2 Target `net10.0`.** In `Kakuro/Kakuro.csproj` and `Kakuro.Tests/Kakuro.Tests.csproj` set `<TargetFramework>net10.0</TargetFramework>`.
+- [x] **1.2 Target `net10.0`.** In `Kakuro/Kakuro.csproj` and `Kakuro.Tests/Kakuro.Tests.csproj` set `<TargetFramework>net10.0</TargetFramework>`.
   Remove `<OutputType>Exe</OutputType>` from the library. *Done when:* `dotnet test Kakuro.Tests/Kakuro.Tests.csproj` passes (19 tests).
-- [ ] **1.3 Remove CLI code.** Delete `Kakuro/Program.cs`, `Kakuro/IPrintable.cs`, root `test.kkr`
+- [x] **1.3 Remove CLI code.** Delete `Kakuro/Program.cs`, `Kakuro/IPrintable.cs`, root `test.kkr`
   (it duplicates `TestData/Solver/5x5-unique.kkr`). Remove every `Print()` method and the
   `: IPrintable` base from `Tile`, `SetTile`, `VarTile`, `Constraint`, `Possibilities`, and any
   `using System.Text;` that becomes unused. *Done when:* build + tests pass and `grep -rn "Print\|IPrintable\|Console\." Kakuro` finds nothing.
-- [ ] **1.4 Add the solution file.** `dotnet new sln -n Kakuro` then `dotnet sln add Kakuro/Kakuro.csproj Kakuro.Tests/Kakuro.Tests.csproj`.
+- [x] **1.4 Add the solution file.** `dotnet new sln -n Kakuro` then `dotnet sln add Kakuro/Kakuro.csproj Kakuro.Tests/Kakuro.Tests.csproj`.
   *Done when:* `dotnet build` and `dotnet test` at the repo root work.
-- [ ] **1.5 Update VS Code config.** `.vscode/tasks.json`: build the solution instead of the single csproj (add a `test` task).
+- [x] **1.5 Update VS Code config.** `.vscode/tasks.json`: build the solution instead of the single csproj (add a `test` task).
   `.vscode/launch.json`: remove the "Debug Kakuro" config (a library can't be launched; Phase 3 adds a UI config).
   *Done when:* the default build task works.
 
@@ -419,3 +419,4 @@ Expected solution (`-` = black cell):
 Append a line per finished step or notable decision (date, step id, note).
 
 - 2026-12-20 – Plan created. Baseline: 19 tests passing on `net11.0`; no solution file; no CI; no README.
+- 2026-12-20 – Phase 1 done (steps 1.1–1.5): csproj renamed to `Kakuro.csproj`, both projects on `net10.0`, CLI removed, `Kakuro.slnx` added, VS Code tasks updated (`launch.json` now has no configurations until phase 3). `dotnet build`/`dotnet test` at the root: 19 passed.

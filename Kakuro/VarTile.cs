@@ -8,9 +8,4 @@ public class VarTile(int x, int y) : Tile(x, y)
         Possibilities.IsUnambiguous()
             ? Possibilities.GetValues().Single()
             : null;
-
-    public override string Print()
-    {
-        return $"  {Value?.ToString() ?? " "}  ";
-    }
 }
