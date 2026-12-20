@@ -109,6 +109,52 @@ public class GridConverterTests
         Assert.Contains("Line 7", result.Problems.ElementAt(2));
     }
 
+    [Fact]
+    public void ParseFromImport_DuplicatePosition_ReportsProblemWithBothLines()
+    {
+        // Act
+        var result = GridConverter.ParseFromImport(PathOf("duplicate-position.kkr"), out _);
+
+        // Assert
+        string problem = Assert.Single(result.Problems);
+        Assert.Contains("Line 4", problem);
+        Assert.Contains("line 2", problem);
+    }
+
+    [Fact]
+    public void ParseFromImport_ClueWithoutTiles_ReportsProblemForEachClue()
+    {
+        // Act
+        var result = GridConverter.ParseFromImport(PathOf("clue-without-tiles.kkr"), out _);
+
+        // Assert
+        Assert.Equal(2, result.Problems.Count);
+        Assert.Contains("Line 2", result.Problems.First());
+        Assert.Contains("Line 4", result.Problems.Last());
+    }
+
+    [Fact]
+    public void ParseFromImport_ClueWithMoreThanNineTiles_ReportsProblem()
+    {
+        // Act
+        var result = GridConverter.ParseFromImport(PathOf("clue-with-too-many-tiles.kkr"), out _);
+
+        // Assert
+        Assert.Contains("Line 2", Assert.Single(result.Problems));
+    }
+
+    [Fact]
+    public void ParseFromImport_SumNotReachable_ReportsProblemForEachClue()
+    {
+        // Act
+        var result = GridConverter.ParseFromImport(PathOf("sum-not-reachable.kkr"), out _);
+
+        // Assert
+        Assert.Equal(2, result.Problems.Count);
+        Assert.Contains("Line 2", result.Problems.First());
+        Assert.Contains("Line 3", result.Problems.Last());
+    }
+
     private static string PathOf(string fileName) =>
         Path.Combine(AppContext.BaseDirectory, "TestData", "GridConverter", fileName);
 }
