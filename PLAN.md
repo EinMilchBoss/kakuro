@@ -275,12 +275,13 @@ Do these in order; keep tests green. Rewrite the existing tests to the new API a
   the guess loop and once per propagation pass. Test with an already-cancelled token
   (`Assert.Throws<OperationCanceledException>`).
   *Done when:* the test passes and normal solves are unaffected.
-- [ ] **2.6 Uniqueness check.** With `SolveOptions.CheckUniqueness` (default `true`): after the first solution, keep
+- [x] **2.6 Uniqueness check.** With `SolveOptions.CheckUniqueness` (default `true`): after the first solution, keep
   backtracking (treat the found solution as a failure) until a second solution is found or the search space is exhausted.
   `IsUnique = false` as soon as a second one exists. When the option is off, `IsUnique` is `null`.
   Tests: `5x5-unique.kkr` → `IsUnique == true`; `5x5-full-block.kkr` → `false`; option off → `null`.
-  Measure the time on a large puzzle (e.g. 20×20, see risks) — if it is slow, keep the option but let the UI default to off.
-  *Done when:* tests pass and timing is noted in the status log.
+  Timing on a large puzzle is **not** measured here (do not generate random puzzles for it, that takes hours): check it with a real
+  large puzzle when the UI exists (phase 5) and let the UI default to off if it is slow.
+  *Done when:* tests pass.
 - [ ] **2.7 Lock down the public surface.** Make everything not listed in 4.2 `internal`
   (`Grid`, `Tile`, `SetTile`, `VarTile`, `Possibilities`, `Constraint`, `PossiblitiesCalculator`, old `Solver`).
   Fix tests that still touch internals by going through the public API.
@@ -435,3 +436,4 @@ Append a line per finished step or notable decision (date, step id, note).
 - 2026-12-20 – Step 2.3 done: `PuzzleFile.Serialize` writes `ROWS,COLUMNS` and all clues (sorted by row, column, invariant culture, `\n` line ends, no validation). Tests: exact output and parse → serialize → parse round trip for `5x5-unique`, `rectangular-5x7`, `rectangular-7x5`. 41 tests passing.
 - 2026-12-20 – Step 2.4 done: `KakuroSolver.Solve(PuzzleDefinition)` (validates, throws `ArgumentException` on errors, builds the `Grid`, runs the old `Solver`) returns the immutable `SolveResult` (`Status`, `Rows`, `Columns`, indexer). `SolverTests` now only use the public API (`PuzzleFile.Parse` → `KakuroSolver.Solve` → `result[row, column]`). `SolveOptions`/cancellation come in 2.5/2.6. 42 tests passing.
 - 2026-12-20 – Step 2.5 done: `Solver.Solve(CancellationToken)` checks the token once per guess-loop iteration and once per propagation pass; `KakuroSolver.Solve(puzzle, cancellationToken = default)` throws `OperationCanceledException`. Test with an already-cancelled token. Step 2.6 inserts `SolveOptions? options` before the token (as in section 4.2), so callers passing a token positionally must be adapted then. 43 tests passing.
+- 2026-12-20 – Step 2.6 done: `Solver.Solve(maxSolutions, token)` counts up to N solutions (backtracking continues after a found solution; the tiles hold the first one afterwards). `KakuroSolver.Solve(puzzle, SolveOptions? options = null, CancellationToken = default)`; `SolveOptions(CheckUniqueness = true)`; `SolveResult.IsUnique` (`null` if unchecked or no solution). Tests cover unique, several solutions, unchanged first solution, option off, no solution. 48 tests passing. **Not done:** timing on a large puzzle (the plan asked for it). Generating random 10–25 sized puzzles took far too long and was abandoned on request; instead measure with a real puzzle in phase 5 and decide there whether the UI defaults the uniqueness check to off.

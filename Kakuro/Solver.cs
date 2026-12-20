@@ -15,15 +15,21 @@ public class Solver(Grid grid)
 
     /// <summary>
     /// Solves the grid by narrowing down tiles and guessing when stuck.
-    /// Returns true if every tile has a value afterwards, false if the puzzle has no solution.
+    /// It stops after finding the given number of solutions, or when there are no more.
+    /// Returns the number of solutions found. If there is at least one, the tiles hold the first one afterwards.
     /// </summary>
     /// <exception cref="OperationCanceledException">The token was cancelled. The tiles are left partially solved.</exception>
-    public bool Solve(CancellationToken cancellationToken = default)
+    public int Solve(int maxSolutions, CancellationToken cancellationToken = default)
     {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxSolutions, 1);
+
         // Solve as much as possible by constraint propagation.
         // If a contradiction was found, the puzzle canot be solved.
         if (!Propagate(cancellationToken))
-            return false;
+            return 0;
+
+        int solutions = 0;
+        List<Possibilities>? firstSolution = null;
 
         // Each entry is a guess we are currently trying, the last one is the newest.
         Stack<Guess> guesses = [];
@@ -31,29 +37,54 @@ public class Solver(Grid grid)
         {
             cancellationToken.ThrowIfCancellationRequested();
 
-            // If there are no open tiles left, we solved everything and are done.
+            // If there are no open tiles left, we found a solution.
             // Else, we pick the next var tile with the least amount of possibilities,
             // guess a value for it, and try to continue.
             VarTile? tile = _varTiles
                 .Where(t => !t.Value.HasValue)
                 .MinBy(t => t.Possibilities.Count());
             if (tile is null)
+            {
+                solutions++;
+                firstSolution ??= SaveState();
+
+                // Without guesses there is nothing left to try, so this solution is the only one.
+                if (solutions == maxSolutions || guesses.Count == 0)
+                    break;
+
+                // To look for another solution, we go on as if the newest guess had been wrong.
+            }
+            else
+            {
+                // Guessing the tile with the fewest possibilities keeps the number of guesses low.
+                guesses.Push(new Guess(tile, new Queue<int>(tile.Possibilities.GetValues()), SaveState()));
+            }
+
+            if (!GoToNextGuess(guesses, cancellationToken))
+                break;
+        }
+
+        if (firstSolution is not null)
+            RestoreState(firstSolution);
+
+        return solutions;
+    }
+
+    /// <summary>
+    /// Tries the next digit of the newest guess. If all digits of it fail, it was a wrong guess earlier on:
+    /// go back one guess. Returns false if there is no guess left to try.
+    /// </summary>
+    private bool GoToNextGuess(Stack<Guess> guesses, CancellationToken cancellationToken)
+    {
+        while (guesses.Count > 0)
+        {
+            if (TryNextDigit(guesses.Peek(), cancellationToken))
                 return true;
 
-            // Guessing the tile with the fewest possibilities keeps the number of guesses low.
-            guesses.Push(new Guess(tile, new Queue<int>(tile.Possibilities.GetValues()), SaveState()));
-
-            // If all digits of the newest guess fail, it was a wrong guess earlier on: go back one guess.
-            while (!TryNextDigit(guesses.Peek(), cancellationToken))
-            {
-                RestoreState(guesses.Pop().SavedState);
-
-                // If none of the guesses based on the possible values of the tile works,
-                // there must be a contradiction and we can abort.
-                if (guesses.Count == 0)
-                    return false;
-            }
+            RestoreState(guesses.Pop().SavedState);
         }
+
+        return false;
     }
 
     /// <summary>

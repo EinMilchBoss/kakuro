@@ -87,6 +87,65 @@ public class SolverTests
         }
     }
 
+    [Theory]
+    [InlineData("5x5-unique.kkr", true)]
+    [InlineData("5x5-full-block.kkr", false)]
+    public void Solve_ByDefault_ReportsIfTheSolutionIsUnique(string file, bool expectedIsUnique)
+    {
+        // Arrange
+        PuzzleDefinition puzzle = LoadPuzzle(file);
+
+        // Act
+        SolveResult result = KakuroSolver.Solve(puzzle);
+
+        // Assert
+        Assert.Equal(SolveStatus.Solved, result.Status);
+        Assert.Equal(expectedIsUnique, result.IsUnique);
+    }
+
+    [Fact]
+    public void Solve_PuzzleWithSeveralSolutions_ReturnsTheFirstSolutionFound()
+    {
+        // Arrange
+        PuzzleDefinition puzzle = LoadPuzzle("5x5-full-block.kkr");
+
+        // Act
+        SolveResult checkedResult = KakuroSolver.Solve(puzzle, new SolveOptions(CheckUniqueness: true));
+        SolveResult uncheckedResult = KakuroSolver.Solve(puzzle, new SolveOptions(CheckUniqueness: false));
+
+        // Assert: searching for a second solution doesn't change which one is returned.
+        for (int row = 0; row < puzzle.Rows; row++)
+        {
+            for (int column = 0; column < puzzle.Columns; column++)
+                Assert.Equal(uncheckedResult[row, column], checkedResult[row, column]);
+        }
+        AssertAllSumsHold(puzzle, checkedResult);
+    }
+
+    [Fact]
+    public void Solve_WithoutUniquenessCheck_LeavesIsUniqueUnknown()
+    {
+        // Arrange
+        PuzzleDefinition puzzle = LoadPuzzle("5x5-unique.kkr");
+
+        // Act
+        SolveResult result = KakuroSolver.Solve(puzzle, new SolveOptions(CheckUniqueness: false));
+
+        // Assert
+        Assert.Equal(SolveStatus.Solved, result.Status);
+        Assert.Null(result.IsUnique);
+    }
+
+    [Fact]
+    public void Solve_PuzzleWithoutSolution_LeavesIsUniqueUnknown()
+    {
+        // Act
+        SolveResult result = KakuroSolver.Solve(LoadPuzzle("5x5-unsolvable.kkr"));
+
+        // Assert
+        Assert.Null(result.IsUnique);
+    }
+
     [Fact]
     public void Solve_CancelledToken_ThrowsOperationCanceledException()
     {
@@ -96,7 +155,7 @@ public class SolverTests
         cancellation.Cancel();
 
         // Act & Assert
-        Assert.Throws<OperationCanceledException>(() => KakuroSolver.Solve(puzzle, cancellation.Token));
+        Assert.Throws<OperationCanceledException>(() => KakuroSolver.Solve(puzzle, cancellationToken: cancellation.Token));
     }
 
     [Fact]
