@@ -1,9 +1,12 @@
 using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace Kakuro.Ui.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
+    private readonly Func<PuzzleDefinition, CancellationToken, SolveResult> _solve;
     private int _rows = PuzzleLimits.MinSize;
     private int _columns = PuzzleLimits.MinSize;
     private CellViewModel? _selectedCell;
@@ -81,10 +84,45 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// Whether a puzzle is being solved. The puzzle can't be changed during that time.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsSolving { get; set; }
+
+    /// <summary>
+    /// What happened with the last attempt to solve the puzzle. Empty if there is nothing to tell.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
+    public partial string StatusMessage { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStatusSuccess), nameof(IsStatusWarning), nameof(IsStatusError))]
+    public partial StatusKind StatusKind { get; set; }
+
+    public bool HasStatus => StatusMessage.Length > 0;
+
+    public bool IsStatusSuccess => StatusKind == StatusKind.Success;
+
+    public bool IsStatusWarning => StatusKind == StatusKind.Warning;
+
+    public bool IsStatusError => StatusKind == StatusKind.Error;
+
+    /// <summary>
     /// Creates the usual layout: the first row and the first column are black, all other cells are white.
     /// </summary>
     public MainViewModel()
+        : this((puzzle, cancellationToken) => KakuroSolver.Solve(puzzle, cancellationToken: cancellationToken))
     {
+    }
+
+    /// <summary>
+    /// Like the parameterless constructor, but with the given way to solve a puzzle.
+    /// </summary>
+    public MainViewModel(Func<PuzzleDefinition, CancellationToken, SolveResult> solve)
+    {
+        _solve = solve;
+
         List<CellViewModel> cells = [];
         for (int row = 0; row < _rows; row++)
         {
@@ -96,6 +134,66 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
+    /// Solves the puzzle without blocking the caller and shows the solution and what it means in the cells and the status.
+    /// A solve that is cancelled leaves the cells without a solution.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanSolve), IncludeCancelCommand = true)]
+    private async Task SolveAsync(CancellationToken cancellationToken)
+    {
+        // The sum that is being typed belongs to the puzzle, which can make it invalid.
+        SelectedCell?.CommitEdit();
+        if (!CanSolve)
+        {
+            SetStatus(StatusKind.Error, "The puzzle has errors and can't be solved. See the problems below.");
+            return;
+        }
+
+        PuzzleDefinition puzzle = ToPuzzle();
+        ClearSolution();
+        SetStatus(StatusKind.Info, "Solving…");
+        IsSolving = true;
+        try
+        {
+            SolveResult result = await Task.Run(() => _solve(puzzle, cancellationToken), cancellationToken);
+            ShowSolution(result);
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelling is not an error, the puzzle just stays unsolved.
+            SetStatus(StatusKind.Info, "Solving was cancelled.");
+        }
+        finally
+        {
+            IsSolving = false;
+        }
+    }
+
+    private void ShowSolution(SolveResult result)
+    {
+        if (result.Status == SolveStatus.NoSolution)
+        {
+            SetStatus(StatusKind.Error, "There is no solution. Check the sums for typing mistakes.");
+            return;
+        }
+
+        foreach (CellViewModel cell in Cells)
+            cell.Value = cell.IsBlack ? null : result[cell.Row, cell.Column];
+
+        if (result.IsUnique == false)
+            SetStatus(StatusKind.Warning, "Solved, but there is more than one solution and only one of them is shown. Check the sums for typing mistakes.");
+        else if (result.IsUnique == true)
+            SetStatus(StatusKind.Success, "Solved. The solution is unique.");
+        else
+            SetStatus(StatusKind.Success, "Solved.");
+    }
+
+    private void SetStatus(StatusKind kind, string message)
+    {
+        StatusKind = kind;
+        StatusMessage = message;
+    }
+
+    /// <summary>
     /// Cells that still fit into the new size are kept, new cells are white.
     /// The size is adjusted to <see cref="PuzzleLimits"/>.
     /// </summary>
@@ -103,6 +201,13 @@ public partial class MainViewModel : ViewModelBase
     {
         rows = Math.Clamp(rows, PuzzleLimits.MinSize, PuzzleLimits.MaxSize);
         columns = Math.Clamp(columns, PuzzleLimits.MinSize, PuzzleLimits.MaxSize);
+
+        // While solving, the size stays as it is. A bound control is still told to show it again.
+        if (IsSolving)
+        {
+            rows = _rows;
+            columns = _columns;
+        }
 
         // Without a change in size, the values are still reported so that a bound control shows the adjusted size.
         if (rows != _rows || columns != _columns)
@@ -147,12 +252,15 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>
     /// Replaces all cells with the ones of the puzzle. The size of the puzzle and the positions of its clues must be within the grid.
+    /// Nothing happens while a puzzle is being solved.
     /// </summary>
     public void Load(PuzzleDefinition puzzle)
     {
         ArgumentNullException.ThrowIfNull(puzzle);
         if (!PuzzleLimits.IsValidSize(puzzle.Rows) || !PuzzleLimits.IsValidSize(puzzle.Columns))
             throw new ArgumentException("The size of the puzzle is outside of the limits.", nameof(puzzle));
+        if (IsSolving)
+            return;
 
         Dictionary<Position, Clue> clues = puzzle.Clues.ToDictionary(clue => clue.Position);
 
@@ -171,6 +279,7 @@ public partial class MainViewModel : ViewModelBase
         _columns = puzzle.Columns;
         Cells = cells;
         SelectedCell = null;
+        ClearSolution();
         Validate();
 
         OnPropertyChanged(nameof(Cells));
@@ -179,12 +288,13 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Removes the digits of a solution from all cells.
+    /// Removes the digits of a solution from all cells, together with the message about the last attempt to solve.
     /// </summary>
     public void ClearSolution()
     {
         foreach (CellViewModel cell in Cells)
             cell.Value = null;
+        SetStatus(StatusKind.None, "");
     }
 
     /// <summary>
@@ -205,11 +315,11 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Switches the selected cell between black and white.
+    /// Switches the selected cell between black and white. Nothing happens while a puzzle is being solved.
     /// </summary>
     public void ToggleSelectedCell()
     {
-        if (SelectedCell is null)
+        if (SelectedCell is null || IsSolving)
             return;
 
         SelectedCell.CommitEdit();
@@ -221,7 +331,7 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     public void TypeDigit(int digit)
     {
-        if (SelectedCell is not { IsBlack: true } cell)
+        if (SelectedCell is not { IsBlack: true } cell || IsSolving)
             return;
 
         if (!cell.IsEditing)
@@ -234,7 +344,7 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     public void RemoveDigit()
     {
-        if (SelectedCell is null)
+        if (SelectedCell is null || IsSolving)
             return;
 
         if (SelectedCell.IsEditing)
@@ -254,7 +364,7 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     public void EditNextSum()
     {
-        if (SelectedCell is not { IsBlack: true } cell)
+        if (SelectedCell is not { IsBlack: true } cell || IsSolving)
             return;
 
         cell.BeginEdit(cell.IsEditingRight ? ClueDirection.Down : ClueDirection.Right);
@@ -336,6 +446,7 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(WarningCount));
         OnPropertyChanged(nameof(HasErrors));
         OnPropertyChanged(nameof(CanSolve));
+        SolveCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ProblemsSummary));
     }
 

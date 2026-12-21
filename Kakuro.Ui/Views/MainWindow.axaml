@@ -17,6 +17,14 @@
             <Setter Property="Foreground" Value="#E53935" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
+        <Style Selector="TextBlock.warning">
+            <Setter Property="Foreground" Value="#EF6C00" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.success">
+            <Setter Property="Foreground" Value="#2E7D32" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
     </Window.Styles>
 
     <Design.DataContext>
@@ -32,17 +40,38 @@
                     Margin="0,0,0,12">
             <TextBlock Text="Rows" VerticalAlignment="Center" />
             <NumericUpDown Value="{Binding Rows}"
+                           IsEnabled="{Binding !IsSolving}"
                            Minimum="{Binding MinSize}"
                            Maximum="{Binding MaxSize}"
                            FormatString="0"
                            Width="130" />
             <TextBlock Text="Columns" VerticalAlignment="Center" />
             <NumericUpDown Value="{Binding Columns}"
+                           IsEnabled="{Binding !IsSolving}"
                            Minimum="{Binding MinSize}"
                            Maximum="{Binding MaxSize}"
                            FormatString="0"
                            Width="130" />
+            <Button Content="Solve"
+                    Command="{Binding SolveCommand}"
+                    IsVisible="{Binding !IsSolving}" />
+            <Button Content="Cancel"
+                    Command="{Binding SolveCancelCommand}"
+                    IsVisible="{Binding IsSolving}" />
+            <ProgressBar IsIndeterminate="True"
+                         IsVisible="{Binding IsSolving}"
+                         VerticalAlignment="Center"
+                         Width="120" />
         </StackPanel>
+
+        <TextBlock DockPanel.Dock="Top"
+                   Classes.success="{Binding IsStatusSuccess}"
+                   Classes.warning="{Binding IsStatusWarning}"
+                   Classes.error="{Binding IsStatusError}"
+                   IsVisible="{Binding HasStatus}"
+                   Text="{Binding StatusMessage}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,12" />
 
         <TextBlock DockPanel.Dock="Bottom"
                    Margin="0,12,0,0"
