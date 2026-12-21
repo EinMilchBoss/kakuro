@@ -1,13 +1,16 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Kakuro.Ui.ViewModels"
+        xmlns:views="using:Kakuro.Ui.Views"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="Kakuro.Ui.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/avalonia-logo.ico"
-        Title="Kakuro.Ui">
+        Width="900" Height="700"
+        MinWidth="400" MinHeight="300"
+        Title="Kakuro Solver">
 
     <Design.DataContext>
         <!-- This only sets the DataContext for the previewer in an IDE,
@@ -15,11 +18,51 @@
         <vm:MainViewModel />
     </Design.DataContext>
 
-    <StackPanel HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Spacing="12">
-        <Button Content="Solve sample" Command="{Binding SolveSampleCommand}" />
-        <TextBlock Text="{Binding Result}" FontFamily="Menlo,Consolas,monospace" />
-    </StackPanel>
+    <DockPanel Margin="12">
+        <StackPanel DockPanel.Dock="Top"
+                    Orientation="Horizontal"
+                    Spacing="12"
+                    Margin="0,0,0,12">
+            <TextBlock Text="Rows" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding Rows}"
+                           Minimum="{Binding MinSize}"
+                           Maximum="{Binding MaxSize}"
+                           FormatString="0"
+                           Width="130" />
+            <TextBlock Text="Columns" VerticalAlignment="Center" />
+            <NumericUpDown Value="{Binding Columns}"
+                           Minimum="{Binding MinSize}"
+                           Maximum="{Binding MaxSize}"
+                           FormatString="0"
+                           Width="130" />
+        </StackPanel>
+
+        <TextBlock DockPanel.Dock="Bottom"
+                   Margin="0,12,0,0"
+                   Opacity="0.7"
+                   TextWrapping="Wrap"
+                   Text="Arrow keys: move · B: black / white · Digits: down sum · Tab: right sum · Enter: confirm and go on · Esc: cancel · Backspace: delete" />
+
+        <ScrollViewer x:Name="GridScroller"
+                      Focusable="True"
+                      HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding Cells}"
+                          HorizontalAlignment="Left"
+                          VerticalAlignment="Top"
+                          PointerPressed="OnCellsPointerPressed">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="{Binding Columns, x:DataType=vm:MainViewModel}" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CellViewModel">
+                        <views:CellView />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </DockPanel>
 
 </Window>

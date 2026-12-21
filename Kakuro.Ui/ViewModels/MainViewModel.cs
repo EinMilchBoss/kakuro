@@ -1,7 +1,4 @@
 using System.ComponentModel;
-using System.Text;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 
 namespace Kakuro.Ui.ViewModels;
 
@@ -29,6 +26,10 @@ public partial class MainViewModel : ViewModelBase
         set => Resize(_rows, value);
     }
 
+    public int MinSize => PuzzleLimits.MinSize;
+
+    public int MaxSize => PuzzleLimits.MaxSize;
+
     /// <summary>
     /// All cells row by row.
     /// </summary>
@@ -44,6 +45,7 @@ public partial class MainViewModel : ViewModelBase
                 return;
 
             previous?.IsSelected = false;
+            previous?.CommitEdit();
             value?.IsSelected = true;
         }
     }
@@ -152,6 +154,107 @@ public partial class MainViewModel : ViewModelBase
             cell.Value = null;
     }
 
+    /// <summary>
+    /// Moves the selection by the given number of rows and columns, but not out of the grid.
+    /// Without a selection, the first cell is selected.
+    /// </summary>
+    public void MoveSelection(int rowDelta, int columnDelta)
+    {
+        if (SelectedCell is null)
+        {
+            SelectedCell = Cells[0];
+            return;
+        }
+
+        int row = Math.Clamp(SelectedCell.Row + rowDelta, 0, _rows - 1);
+        int column = Math.Clamp(SelectedCell.Column + columnDelta, 0, _columns - 1);
+        SelectedCell = Cells[row * _columns + column];
+    }
+
+    /// <summary>
+    /// Switches the selected cell between black and white.
+    /// </summary>
+    public void ToggleSelectedCell()
+    {
+        if (SelectedCell is null)
+            return;
+
+        SelectedCell.CommitEdit();
+        SelectedCell.IsBlack = !SelectedCell.IsBlack;
+    }
+
+    /// <summary>
+    /// Types a digit into the sum of the selected black cell. Without a sum being edited, the down sum is started.
+    /// </summary>
+    public void TypeDigit(int digit)
+    {
+        if (SelectedCell is not { IsBlack: true } cell)
+            return;
+
+        if (!cell.IsEditing)
+            cell.BeginEdit(ClueDirection.Down);
+        cell.AppendDigit(digit);
+    }
+
+    /// <summary>
+    /// Removes the last typed digit. Without a sum being edited, both sums of a black cell are removed.
+    /// </summary>
+    public void RemoveDigit()
+    {
+        if (SelectedCell is null)
+            return;
+
+        if (SelectedCell.IsEditing)
+        {
+            SelectedCell.RemoveLastDigit();
+        }
+        else if (SelectedCell.IsBlack)
+        {
+            SelectedCell.DownSum = null;
+            SelectedCell.RightSum = null;
+        }
+    }
+
+    /// <summary>
+    /// Goes on to the right sum of the selected black cell. After the right sum, editing ends.
+    /// </summary>
+    public void EditNextSum()
+    {
+        if (SelectedCell is not { IsBlack: true } cell)
+            return;
+
+        if (cell.IsEditingRight)
+            cell.CommitEdit();
+        else
+            cell.BeginEdit(ClueDirection.Right);
+    }
+
+    /// <summary>
+    /// Takes over the typed sum and selects the next cell, row by row.
+    /// </summary>
+    public void Confirm()
+    {
+        if (SelectedCell is null)
+        {
+            SelectedCell = Cells[0];
+            return;
+        }
+
+        SelectedCell.CommitEdit();
+
+        int next = SelectedCell.Row * _columns + SelectedCell.Column + 1;
+        if (next < Cells.Count)
+            SelectedCell = Cells[next];
+    }
+
+    /// <summary>
+    /// Discards the typed sum.
+    /// </summary>
+    public void CancelEdit()
+    {
+        SelectedCell?.CancelEdit();
+    }
+
     private CellViewModel CreateCell(int row, int column, bool isBlack = false, int? downSum = null, int? rightSum = null)
     {
         CellViewModel cell = new(row, column, isBlack, downSum, rightSum);
@@ -166,32 +269,5 @@ public partial class MainViewModel : ViewModelBase
     {
         if (e.PropertyName is nameof(CellViewModel.IsBlack) or nameof(CellViewModel.DownSum) or nameof(CellViewModel.RightSum))
             ClearSolution();
-    }
-
-    [ObservableProperty]
-    public partial string Result { get; set; } = "";
-
-    // Temporary: proves that the UI can use the library. Replaced by the real editor.
-    [RelayCommand]
-    private void SolveSample()
-    {
-        PuzzleDefinition puzzle = new(5, 5,
-        [
-            new(new(0, 0), null, null), new(new(0, 1), null, null), new(new(0, 2), null, null), new(new(0, 3), 19, null), new(new(0, 4), 21, null),
-            new(new(1, 0), null, null), new(new(1, 1), 13, null), new(new(1, 2), 11, 16),
-            new(new(2, 0), null, 10), new(new(3, 0), null, 21), new(new(4, 0), null, 17), new(new(4, 3), null, null), new(new(4, 4), null, null),
-        ]);
-
-        SolveResult result = KakuroSolver.Solve(puzzle);
-
-        StringBuilder text = new();
-        text.AppendLine($"{result.Status}, unique: {result.IsUnique}");
-        for (int row = 0; row < result.Rows; row++)
-        {
-            for (int column = 0; column < result.Columns; column++)
-                text.Append(result[row, column]?.ToString() ?? "-").Append(' ');
-            text.AppendLine();
-        }
-        Result = text.ToString();
     }
 }
