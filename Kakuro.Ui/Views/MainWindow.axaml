@@ -58,6 +58,10 @@
             <Button Content="Cancel"
                     Command="{Binding SolveCancelCommand}"
                     IsVisible="{Binding IsSolving}" />
+            <Button Content="Clear solution"
+                    Command="{Binding ClearSolutionCommand}" />
+            <Button Content="New grid"
+                    Command="{Binding NewGridCommand}" />
             <ProgressBar IsIndeterminate="True"
                          IsVisible="{Binding IsSolving}"
                          VerticalAlignment="Center"

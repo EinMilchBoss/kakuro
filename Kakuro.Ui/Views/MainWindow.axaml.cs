@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Kakuro.Ui.Services;
 using Kakuro.Ui.ViewModels;
 
 namespace Kakuro.Ui.Views;
@@ -30,6 +31,7 @@ public partial class MainWindow : Window
         _viewModel?.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel = DataContext as MainViewModel;
         _viewModel?.PropertyChanged += OnViewModelPropertyChanged;
+        _viewModel?.DialogService = new DialogService(this);
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)

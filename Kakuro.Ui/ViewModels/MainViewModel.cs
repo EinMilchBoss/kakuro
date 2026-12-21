@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Kakuro.Ui.Services;
 
 namespace Kakuro.Ui.ViewModels;
 
@@ -87,7 +88,14 @@ public partial class MainViewModel : ViewModelBase
     /// Whether a puzzle is being solved. The puzzle can't be changed during that time.
     /// </summary>
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ClearSolutionCommand), nameof(NewGridCommand))]
     public partial bool IsSolving { get; set; }
+
+    /// <summary>
+    /// Used to ask the user before something they entered is discarded.
+    /// Without it, nothing is asked and the action is carried out.
+    /// </summary>
+    public IDialogService? DialogService { get; set; }
 
     /// <summary>
     /// What happened with the last attempt to solve the puzzle. Empty if there is nothing to tell.
@@ -123,14 +131,55 @@ public partial class MainViewModel : ViewModelBase
     {
         _solve = solve;
 
-        List<CellViewModel> cells = [];
-        for (int row = 0; row < _rows; row++)
-        {
-            for (int column = 0; column < _columns; column++)
-                cells.Add(CreateCell(row, column, isBlack: row == 0 || column == 0));
-        }
-        Cells = cells;
+        Cells = CreateDefaultCells(_rows, _columns);
         Validate();
+    }
+
+    /// <summary>
+    /// Whether the user changed anything of the default layout: black and white cells or sums.
+    /// </summary>
+    public bool HasEnteredData => Cells.Any(cell =>
+        cell.IsBlack != IsBlackByDefault(cell.Row, cell.Column) || cell.DownSum is not null || cell.RightSum is not null);
+
+    private bool CanChangePuzzle => !IsSolving;
+
+    /// <summary>
+    /// Replaces all cells with the default layout of the current size. If the user entered something, they are asked first.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanChangePuzzle))]
+    private async Task NewGridAsync()
+    {
+        SelectedCell?.CancelEdit();
+        if (HasEnteredData && DialogService is { } dialogService
+            && !await dialogService.ConfirmAsync("New grid", "Discard the black cells and sums you entered?"))
+        {
+            return;
+        }
+
+        // A solve can't have started while the question was open, but this makes sure the puzzle is not replaced during one.
+        if (IsSolving)
+            return;
+
+        Cells = CreateDefaultCells(_rows, _columns);
+        SelectedCell = null;
+        ClearSolution();
+        Validate();
+
+        OnPropertyChanged(nameof(Cells));
+    }
+
+    private static bool IsBlackByDefault(int row, int column) =>
+        row == 0 || column == 0;
+
+    private List<CellViewModel> CreateDefaultCells(int rows, int columns)
+    {
+        List<CellViewModel> cells = [];
+        for (int row = 0; row < rows; row++)
+        {
+            for (int column = 0; column < columns; column++)
+                cells.Add(CreateCell(row, column, isBlack: IsBlackByDefault(row, column)));
+        }
+        return cells;
     }
 
     /// <summary>
@@ -290,6 +339,7 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>
     /// Removes the digits of a solution from all cells, together with the message about the last attempt to solve.
     /// </summary>
+    [RelayCommand(CanExecute = nameof(CanChangePuzzle))]
     public void ClearSolution()
     {
         foreach (CellViewModel cell in Cells)
