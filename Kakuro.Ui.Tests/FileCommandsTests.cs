@@ -244,6 +244,22 @@ public class FileCommandsTests
     }
 
     [Fact]
+    public async Task WindowTitle_ShowsTheFileName()
+    {
+        // Arrange
+        FakeFilePickerService filePicker = new() { FileToOpen = new TextFile("sample.kkr", PuzzleFile.Serialize(Sample)) };
+        MainViewModel viewModel = CreateViewModel(filePicker);
+        string without = viewModel.WindowTitle;
+
+        // Act
+        await viewModel.OpenCommand.ExecuteAsync(null);
+
+        // Assert
+        Assert.Equal("Kakuro Solver", without);
+        Assert.Equal("sample.kkr – Kakuro Solver", viewModel.WindowTitle);
+    }
+
+    [Fact]
     public async Task NewGrid_ForgetsTheFileName()
     {
         // Arrange

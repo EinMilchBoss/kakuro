@@ -106,7 +106,10 @@ public partial class MainViewModel : ViewModelBase
     /// The name of the file the puzzle was last opened from or saved to, null if there is none.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(WindowTitle))]
     public partial string? FileName { get; set; }
+
+    public string WindowTitle => FileName is null ? "Kakuro Solver" : $"{FileName} – Kakuro Solver";
 
     /// <summary>
     /// What happened with the last attempt to solve the puzzle. Empty if there is nothing to tell.
@@ -296,6 +299,11 @@ public partial class MainViewModel : ViewModelBase
         {
             // Cancelling is not an error, the puzzle just stays unsolved.
             SetStatus(StatusKind.Info, "Solving was cancelled.");
+        }
+        catch (Exception exception)
+        {
+            // The puzzle was checked before, so this is not expected. The user gets a message instead of a crash.
+            SetStatus(StatusKind.Error, $"Solving failed unexpectedly: {exception.Message}");
         }
         finally
         {

@@ -132,6 +132,23 @@ public class SolveStatusTests
     }
 
     [Fact]
+    public async Task Solve_SolverThrowsUnexpectedly_ReportsItAsStatusAndStaysUsable()
+    {
+        // Arrange
+        MainViewModel viewModel = new((puzzle, token) => throw new InvalidOperationException("Something broke."));
+        viewModel.Load(UniquePuzzle);
+
+        // Act
+        await viewModel.SolveCommand.ExecuteAsync(null);
+
+        // Assert
+        Assert.Equal(StatusKind.Error, viewModel.StatusKind);
+        Assert.Contains("Something broke.", viewModel.StatusMessage);
+        Assert.False(viewModel.IsSolving);
+        Assert.True(viewModel.SolveCommand.CanExecute(null));
+    }
+
+    [Fact]
     public async Task ChangingThePuzzle_RemovesTheStatus()
     {
         // Arrange
