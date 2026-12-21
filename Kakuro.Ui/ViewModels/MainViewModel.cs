@@ -249,17 +249,15 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Goes on to the right sum of the selected black cell. After the right sum, editing ends.
+    /// Switches to the other sum of the selected black cell: from the down sum to the right sum and back.
+    /// Without a sum being edited, the right sum is started.
     /// </summary>
     public void EditNextSum()
     {
         if (SelectedCell is not { IsBlack: true } cell)
             return;
 
-        if (cell.IsEditingRight)
-            cell.CommitEdit();
-        else
-            cell.BeginEdit(ClueDirection.Right);
+        cell.BeginEdit(cell.IsEditingRight ? ClueDirection.Down : ClueDirection.Right);
     }
 
     /// <summary>

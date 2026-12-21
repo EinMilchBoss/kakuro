@@ -74,6 +74,14 @@ public partial class CellViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(DownSumText), nameof(RightSumText))]
     public partial string EditText { get; set; } = "";
 
+    /// <summary>
+    /// Whether anything was typed or removed since the edit began. Until then, the sum keeps its value
+    /// (like a selected text that is replaced by the first digit).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DownSumText), nameof(RightSumText))]
+    public partial bool HasTypedDigits { get; set; }
+
     public bool IsEditing => EditingDirection is not null;
 
     public bool IsEditingDown => EditingDirection == ClueDirection.Down;
@@ -100,18 +108,19 @@ public partial class CellViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Starts typing a new value for the sum. A sum that was edited before is confirmed.
+    /// Starts editing the sum. A sum that was edited before is confirmed.
     /// </summary>
     public void BeginEdit(ClueDirection direction)
     {
         CommitEdit();
         EditingDirection = direction;
         EditText = "";
+        HasTypedDigits = false;
     }
 
     /// <summary>
-    /// Adds a digit to the sum that is being edited. Digits that would lead to a sum
-    /// outside of 1 to 45 are ignored.
+    /// Adds a digit to the sum that is being edited. The first digit replaces the previous sum.
+    /// Digits that would lead to a sum outside of 1 to 45 are ignored.
     /// </summary>
     public void AppendDigit(int digit)
     {
@@ -123,27 +132,39 @@ public partial class CellViewModel : ViewModelBase
             return;
 
         EditText += digit;
+        HasTypedDigits = true;
     }
 
+    /// <summary>
+    /// Removes the last typed digit. Before anything was typed, this removes the whole previous sum.
+    /// </summary>
     public void RemoveLastDigit()
     {
-        if (IsEditing && EditText.Length > 0)
+        if (!IsEditing)
+            return;
+
+        if (EditText.Length > 0)
             EditText = EditText[..^1];
+        HasTypedDigits = true;
     }
 
     /// <summary>
     /// Takes over the typed sum. Without any digits, the sum is removed.
+    /// If nothing was typed or removed since the edit began, the sum stays as it is.
     /// </summary>
     public void CommitEdit()
     {
         if (EditingDirection is not ClueDirection direction)
             return;
 
-        int? sum = EditText.Length == 0 ? null : int.Parse(EditText);
-        if (direction == ClueDirection.Down)
-            DownSum = sum;
-        else
-            RightSum = sum;
+        if (HasTypedDigits)
+        {
+            int? sum = EditText.Length == 0 ? null : int.Parse(EditText);
+            if (direction == ClueDirection.Down)
+                DownSum = sum;
+            else
+                RightSum = sum;
+        }
 
         CancelEdit();
     }
@@ -155,6 +176,7 @@ public partial class CellViewModel : ViewModelBase
     {
         EditingDirection = null;
         EditText = "";
+        HasTypedDigits = false;
     }
 
     private string GetSumText(ClueDirection direction, int? sum)
@@ -162,7 +184,9 @@ public partial class CellViewModel : ViewModelBase
         if (EditingDirection != direction)
             return sum?.ToString() ?? "";
 
-        // An underscore shows that the sum is being edited, even though nothing is typed yet.
-        return EditText.Length == 0 ? "_" : EditText;
+        // Before anything is typed, the previous sum is shown. An underscore shows that the sum is being edited,
+        // even though there is nothing to show.
+        string text = HasTypedDigits ? EditText : sum?.ToString() ?? "";
+        return text.Length == 0 ? "_" : text;
     }
 }

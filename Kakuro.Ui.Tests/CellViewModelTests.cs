@@ -23,7 +23,7 @@ public class CellViewModelTests
     }
 
     [Fact]
-    public void CommitEdit_WithoutDigits_RemovesTheSum()
+    public void CommitEdit_WithoutTypingAnything_KeepsTheSum()
     {
         // Arrange
         CellViewModel cell = new(1, 1, isBlack: true, downSum: 13);
@@ -33,7 +33,37 @@ public class CellViewModelTests
         cell.CommitEdit();
 
         // Assert
+        Assert.Equal(13, cell.DownSum);
+    }
+
+    [Fact]
+    public void RemoveLastDigit_BeforeTypingAnything_RemovesTheWholeSum()
+    {
+        // Arrange
+        CellViewModel cell = new(1, 1, isBlack: true, downSum: 13);
+        cell.BeginEdit(ClueDirection.Down);
+
+        // Act
+        cell.RemoveLastDigit();
+        cell.CommitEdit();
+
+        // Assert
         Assert.Null(cell.DownSum);
+    }
+
+    [Fact]
+    public void AppendDigit_BeforeTypingAnything_ReplacesTheSum()
+    {
+        // Arrange
+        CellViewModel cell = new(1, 1, isBlack: true, downSum: 13);
+        cell.BeginEdit(ClueDirection.Down);
+
+        // Act
+        cell.AppendDigit(2);
+        cell.CommitEdit();
+
+        // Assert
+        Assert.Equal(2, cell.DownSum);
     }
 
     [Fact]
@@ -104,7 +134,7 @@ public class CellViewModelTests
     }
 
     [Fact]
-    public void SumText_ShowsTypedDigitsWhileEditing()
+    public void SumText_ShowsThePreviousSumUntilTypingStartsAndThenTheTypedDigits()
     {
         // Arrange
         CellViewModel cell = new(1, 1, isBlack: true, downSum: 13, rightSum: 16);
@@ -112,12 +142,26 @@ public class CellViewModelTests
         // Act & Assert
         Assert.Equal("13", cell.DownSumText);
         cell.BeginEdit(ClueDirection.Down);
-        Assert.Equal("_", cell.DownSumText);
+        Assert.Equal("13", cell.DownSumText);
         cell.AppendDigit(7);
         Assert.Equal("7", cell.DownSumText);
         Assert.Equal("16", cell.RightSumText);
         cell.CancelEdit();
         Assert.Equal("13", cell.DownSumText);
+    }
+
+    [Fact]
+    public void SumText_EditingWithoutAnySum_ShowsAnUnderscore()
+    {
+        // Arrange
+        CellViewModel cell = new(1, 1, isBlack: true);
+
+        // Act
+        cell.BeginEdit(ClueDirection.Right);
+
+        // Assert
+        Assert.Equal("_", cell.RightSumText);
+        Assert.Equal("", cell.DownSumText);
     }
 
     [Fact]

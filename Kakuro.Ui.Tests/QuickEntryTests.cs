@@ -101,7 +101,7 @@ public class QuickEntryTests
     }
 
     [Fact]
-    public void EditNextSum_AfterTheRightSum_EndsEditing()
+    public void EditNextSum_AfterTheRightSum_GoesBackToTheDownSum()
     {
         // Arrange
         MainViewModel viewModel = new();
@@ -115,8 +115,28 @@ public class QuickEntryTests
 
         // Assert
         Assert.Equal((7, 8), (viewModel.Cells[0].DownSum, viewModel.Cells[0].RightSum));
-        Assert.False(viewModel.Cells[0].IsEditing);
+        Assert.True(viewModel.Cells[0].IsEditingDown);
         Assert.Same(viewModel.Cells[0], viewModel.SelectedCell);
+    }
+
+    [Fact]
+    public void EditNextSum_WithoutTyping_KeepsBothSums()
+    {
+        // Arrange
+        MainViewModel viewModel = new();
+        CellViewModel cell = viewModel.Cells[0];
+        cell.DownSum = 13;
+        cell.RightSum = 16;
+        viewModel.SelectedCell = cell;
+
+        // Act: down -> right -> down and then confirm without typing.
+        viewModel.EditNextSum();
+        viewModel.EditNextSum();
+        viewModel.EditNextSum();
+        viewModel.Confirm();
+
+        // Assert
+        Assert.Equal((13, 16), (cell.DownSum, cell.RightSum));
     }
 
     [Fact]
