@@ -32,6 +32,7 @@ public partial class MainWindow : Window
         _viewModel = DataContext as MainViewModel;
         _viewModel?.PropertyChanged += OnViewModelPropertyChanged;
         _viewModel?.DialogService = new DialogService(this);
+        _viewModel?.FilePickerService = new FilePickerService(this);
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)

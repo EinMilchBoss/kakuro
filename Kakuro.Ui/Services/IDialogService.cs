@@ -9,4 +9,9 @@ public interface IDialogService
     /// Shows a question the user answers with yes or no. Returns true for yes.
     /// </summary>
     Task<bool> ConfirmAsync(string title, string message);
+
+    /// <summary>
+    /// Shows a message the user acknowledges.
+    /// </summary>
+    Task ShowMessageAsync(string title, string message);
 }

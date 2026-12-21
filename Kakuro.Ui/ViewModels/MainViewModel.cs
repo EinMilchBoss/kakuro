@@ -88,14 +88,25 @@ public partial class MainViewModel : ViewModelBase
     /// Whether a puzzle is being solved. The puzzle can't be changed during that time.
     /// </summary>
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ClearSolutionCommand), nameof(NewGridCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ClearSolutionCommand), nameof(NewGridCommand), nameof(OpenCommand))]
     public partial bool IsSolving { get; set; }
 
     /// <summary>
-    /// Used to ask the user before something they entered is discarded.
-    /// Without it, nothing is asked and the action is carried out.
+    /// Used to ask the user before something they entered is discarded, and to show messages.
+    /// Without it, nothing is asked or shown and the action is carried out.
     /// </summary>
     public IDialogService? DialogService { get; set; }
+
+    /// <summary>
+    /// Used to let the user choose the files to open and save. Without it, opening and saving do nothing.
+    /// </summary>
+    public IFilePickerService? FilePickerService { get; set; }
+
+    /// <summary>
+    /// The name of the file the puzzle was last opened from or saved to, null if there is none.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? FileName { get; set; }
 
     /// <summary>
     /// What happened with the last attempt to solve the puzzle. Empty if there is nothing to tell.
@@ -150,11 +161,8 @@ public partial class MainViewModel : ViewModelBase
     private async Task NewGridAsync()
     {
         SelectedCell?.CancelEdit();
-        if (HasEnteredData && DialogService is { } dialogService
-            && !await dialogService.ConfirmAsync("New grid", "Discard the black cells and sums you entered?"))
-        {
+        if (!await ConfirmDiscardAsync("New grid", "Discard the black cells and sums you entered?"))
             return;
-        }
 
         // A solve can't have started while the question was open, but this makes sure the puzzle is not replaced during one.
         if (IsSolving)
@@ -162,10 +170,88 @@ public partial class MainViewModel : ViewModelBase
 
         Cells = CreateDefaultCells(_rows, _columns);
         SelectedCell = null;
+        FileName = null;
         ClearSolution();
         Validate();
 
         OnPropertyChanged(nameof(Cells));
+    }
+
+    /// <summary>
+    /// Lets the user pick a puzzle file and replaces the grid with its puzzle. A file with problems is not opened,
+    /// the problems are shown instead. If the user entered something, they are asked before it is replaced.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanChangePuzzle))]
+    private async Task OpenAsync()
+    {
+        if (FilePickerService is not { } filePicker)
+            return;
+
+        TextFile? file;
+        try
+        {
+            file = await filePicker.OpenAsync();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            await ShowMessageAsync("The file can't be opened", exception.Message);
+            return;
+        }
+
+        if (file is null)
+            return;
+
+        PuzzleParseResult result = PuzzleFile.Parse(file.Text);
+        if (!result.IsSuccess)
+        {
+            await ShowMessageAsync($"{file.Name} is not a valid puzzle", string.Join(Environment.NewLine, result.Problems));
+            return;
+        }
+
+        SelectedCell?.CancelEdit();
+        if (!await ConfirmDiscardAsync("Open puzzle", "Opening the puzzle replaces the black cells and sums you entered. Continue?"))
+            return;
+
+        if (IsSolving)
+            return;
+
+        Load(result.Puzzle!);
+        FileName = file.Name;
+    }
+
+    /// <summary>
+    /// Lets the user choose where to save the puzzle as it is, even if it has problems.
+    /// </summary>
+    [RelayCommand]
+    private async Task SaveAsync()
+    {
+        if (FilePickerService is not { } filePicker)
+            return;
+
+        SelectedCell?.CommitEdit();
+        string text = PuzzleFile.Serialize(ToPuzzle());
+        try
+        {
+            string? name = await filePicker.SaveAsync(FileName ?? "puzzle.kkr", text);
+            if (name is not null)
+                FileName = name;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            await ShowMessageAsync("The file can't be saved", exception.Message);
+        }
+    }
+
+    /// <summary>
+    /// Returns false if the user entered something and doesn't want to lose it.
+    /// </summary>
+    private async Task<bool> ConfirmDiscardAsync(string title, string message) =>
+        !HasEnteredData || DialogService is not { } dialogService || await dialogService.ConfirmAsync(title, message);
+
+    private async Task ShowMessageAsync(string title, string message)
+    {
+        if (DialogService is { } dialogService)
+            await dialogService.ShowMessageAsync(title, message);
     }
 
     private static bool IsBlackByDefault(int row, int column) =>

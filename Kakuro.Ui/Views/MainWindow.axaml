@@ -27,6 +27,13 @@
         </Style>
     </Window.Styles>
 
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Ctrl+O" Command="{Binding OpenCommand}" />
+        <KeyBinding Gesture="Cmd+O" Command="{Binding OpenCommand}" />
+        <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+        <KeyBinding Gesture="Cmd+S" Command="{Binding SaveCommand}" />
+    </Window.KeyBindings>
+
     <Design.DataContext>
         <!-- This only sets the DataContext for the previewer in an IDE,
              to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
@@ -38,7 +45,11 @@
                     Orientation="Horizontal"
                     Spacing="12"
                     Margin="0,0,0,12">
-            <TextBlock Text="Rows" VerticalAlignment="Center" />
+            <Button Content="Open…"
+                    Command="{Binding OpenCommand}" />
+            <Button Content="Save…"
+                    Command="{Binding SaveCommand}" />
+            <TextBlock Text="Rows" VerticalAlignment="Center" Margin="12,0,0,0" />
             <NumericUpDown Value="{Binding Rows}"
                            IsEnabled="{Binding !IsSolving}"
                            Minimum="{Binding MinSize}"

@@ -13,4 +13,10 @@ public class DialogService(Window owner) : IDialogService
         ConfirmDialog dialog = new(title, message);
         return await dialog.ShowDialog<bool>(owner);
     }
+
+    public async Task ShowMessageAsync(string title, string message)
+    {
+        MessageDialog dialog = new(title, message);
+        await dialog.ShowDialog(owner);
+    }
 }

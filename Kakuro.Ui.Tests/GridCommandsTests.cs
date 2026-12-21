@@ -1,4 +1,3 @@
-using Kakuro.Ui.Services;
 using Kakuro.Ui.ViewModels;
 
 namespace Kakuro.Ui.Tests;
@@ -13,17 +12,6 @@ public class GridCommandsTests
         new(new(1, 0), null, null), new(new(1, 1), 13, null), new(new(1, 2), 11, 16),
         new(new(2, 0), null, 10), new(new(3, 0), null, 21), new(new(4, 0), null, 17), new(new(4, 3), null, null), new(new(4, 4), null, null),
     ]);
-
-    private sealed class FakeDialogService(bool answer) : IDialogService
-    {
-        public int Questions { get; private set; }
-
-        public Task<bool> ConfirmAsync(string title, string message)
-        {
-            Questions++;
-            return Task.FromResult(answer);
-        }
-    }
 
     [Fact]
     public async Task ClearSolution_KeepsTheCluesAndRemovesDigitsAndStatus()
