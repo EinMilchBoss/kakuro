@@ -12,6 +12,13 @@
         MinWidth="400" MinHeight="300"
         Title="Kakuro Solver">
 
+    <Window.Styles>
+        <Style Selector="TextBlock.error">
+            <Setter Property="Foreground" Value="#E53935" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </Window.Styles>
+
     <Design.DataContext>
         <!-- This only sets the DataContext for the previewer in an IDE,
              to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
@@ -42,6 +49,24 @@
                    Opacity="0.7"
                    TextWrapping="Wrap"
                    Text="Arrow keys: move · B: black / white · Digits: down sum · Tab: right sum · Enter: confirm and go on · Esc: cancel · Backspace: delete" />
+
+        <Expander DockPanel.Dock="Bottom"
+                  Margin="0,12,0,0"
+                  HorizontalAlignment="Stretch">
+            <Expander.Header>
+                <TextBlock Classes.error="{Binding HasErrors}"
+                           Text="{Binding ProblemsSummary}" />
+            </Expander.Header>
+            <ScrollViewer MaxHeight="150">
+                <ItemsControl ItemsSource="{Binding Problems}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Expander>
 
         <ScrollViewer x:Name="GridScroller"
                       Focusable="True"

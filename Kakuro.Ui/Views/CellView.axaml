@@ -17,6 +17,12 @@
         <Style Selector="Border.cell.black">
             <Setter Property="Background" Value="#2B2B2B" />
         </Style>
+        <Style Selector="Border.cell.warning">
+            <Setter Property="Background" Value="#FFE0B2" />
+        </Style>
+        <Style Selector="Border.cell.black.error">
+            <Setter Property="Background" Value="#8B1A1A" />
+        </Style>
         <Style Selector="Border.cell.selected">
             <Setter Property="BorderBrush" Value="#1E90FF" />
             <Setter Property="BorderThickness" Value="3" />
@@ -33,7 +39,10 @@
 
     <Border Classes="cell"
             Classes.black="{Binding IsBlack}"
-            Classes.selected="{Binding IsSelected}">
+            Classes.selected="{Binding IsSelected}"
+            Classes.error="{Binding HasError}"
+            Classes.warning="{Binding HasWarning}"
+            ToolTip.Tip="{Binding IssueMessage}">
         <Panel>
             <!-- White cell: the digit of the solution. -->
             <TextBlock Text="{Binding Value}"

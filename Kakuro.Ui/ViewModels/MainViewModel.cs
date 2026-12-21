@@ -35,6 +35,36 @@ public partial class MainViewModel : ViewModelBase
     /// </summary>
     public IReadOnlyList<CellViewModel> Cells { get; private set; }
 
+    /// <summary>
+    /// The problems of the puzzle, one text per problem.
+    /// </summary>
+    public IReadOnlyList<string> Problems { get; private set; } = [];
+
+    public int ErrorCount { get; private set; }
+
+    public int WarningCount { get; private set; }
+
+    public bool HasErrors => ErrorCount > 0;
+
+    /// <summary>
+    /// A puzzle with errors can't be solved, warnings don't matter.
+    /// </summary>
+    public bool CanSolve => !HasErrors;
+
+    public string ProblemsSummary
+    {
+        get
+        {
+            List<string> parts = [];
+            if (ErrorCount > 0)
+                parts.Add(ErrorCount == 1 ? "1 error" : $"{ErrorCount} errors");
+            if (WarningCount > 0)
+                parts.Add(WarningCount == 1 ? "1 warning" : $"{WarningCount} warnings");
+
+            return parts.Count == 0 ? "No problems" : string.Join(", ", parts);
+        }
+    }
+
     public CellViewModel? SelectedCell
     {
         get => _selectedCell;
@@ -62,6 +92,7 @@ public partial class MainViewModel : ViewModelBase
                 cells.Add(CreateCell(row, column, isBlack: row == 0 || column == 0));
         }
         Cells = cells;
+        Validate();
     }
 
     /// <summary>
@@ -92,6 +123,7 @@ public partial class MainViewModel : ViewModelBase
             ClearSolution();
             if (SelectedCell is not null && !cells.Contains(SelectedCell))
                 SelectedCell = null;
+            Validate();
 
             OnPropertyChanged(nameof(Cells));
         }
@@ -139,6 +171,7 @@ public partial class MainViewModel : ViewModelBase
         _columns = puzzle.Columns;
         Cells = cells;
         SelectedCell = null;
+        Validate();
 
         OnPropertyChanged(nameof(Cells));
         OnPropertyChanged(nameof(Rows));
@@ -263,11 +296,59 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// A solution doesn't belong to the puzzle anymore after a change of its clues.
+    /// A solution doesn't belong to the puzzle anymore after a change of its clues, and the clues have to be checked again.
     /// </summary>
     private void OnCellPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(CellViewModel.IsBlack) or nameof(CellViewModel.DownSum) or nameof(CellViewModel.RightSum))
-            ClearSolution();
+        if (e.PropertyName is not (nameof(CellViewModel.IsBlack) or nameof(CellViewModel.DownSum) or nameof(CellViewModel.RightSum)))
+            return;
+
+        ClearSolution();
+        Validate();
+    }
+
+    /// <summary>
+    /// Marks the cells that are part of a problem and updates the list of problems.
+    /// </summary>
+    private void Validate()
+    {
+        IReadOnlyList<PuzzleIssue> issues = PuzzleValidator.Validate(ToPuzzle());
+        ILookup<Position, PuzzleIssue> issuesByPosition = issues
+            .Where(issue => issue.Position is not null)
+            .ToLookup(issue => issue.Position!.Value);
+
+        foreach (CellViewModel cell in Cells)
+        {
+            List<PuzzleIssue> cellIssues = issuesByPosition[new Position(cell.Row, cell.Column)].ToList();
+            bool hasError = cellIssues.Any(issue => issue.Severity == IssueSeverity.Error);
+
+            cell.HasError = hasError;
+            cell.HasWarning = !hasError && cellIssues.Count > 0;
+            cell.IssueMessage = cellIssues.Count == 0
+                ? null
+                : string.Join(Environment.NewLine, cellIssues.Select(issue => issue.Message));
+        }
+
+        Problems = issues.Select(DescribeIssue).ToList();
+        ErrorCount = issues.Count(issue => issue.Severity == IssueSeverity.Error);
+        WarningCount = issues.Count - ErrorCount;
+
+        OnPropertyChanged(nameof(Problems));
+        OnPropertyChanged(nameof(ErrorCount));
+        OnPropertyChanged(nameof(WarningCount));
+        OnPropertyChanged(nameof(HasErrors));
+        OnPropertyChanged(nameof(CanSolve));
+        OnPropertyChanged(nameof(ProblemsSummary));
+    }
+
+    /// <summary>
+    /// Rows and columns are counted from 1 for the user.
+    /// </summary>
+    private static string DescribeIssue(PuzzleIssue issue)
+    {
+        string kind = issue.Severity == IssueSeverity.Error ? "Error" : "Warning";
+        return issue.Position is Position position
+            ? $"{kind} in row {position.Row + 1}, column {position.Column + 1}: {issue.Message}"
+            : $"{kind}: {issue.Message}";
     }
 }

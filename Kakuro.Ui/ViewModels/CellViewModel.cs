@@ -43,6 +43,24 @@ public partial class CellViewModel : ViewModelBase
     public partial bool IsSelected { get; set; }
 
     /// <summary>
+    /// Whether the cell is part of a problem that makes the puzzle unsolvable.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasError { get; set; }
+
+    /// <summary>
+    /// Whether the cell is part of a problem that doesn't prevent solving, and has no error.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasWarning { get; set; }
+
+    /// <summary>
+    /// The description of the problems of the cell, null if there are none.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? IssueMessage { get; set; }
+
+    /// <summary>
     /// The sum that is being typed, null if no sum is being edited.
     /// </summary>
     [ObservableProperty]

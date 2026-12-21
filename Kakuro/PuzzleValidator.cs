@@ -121,7 +121,7 @@ public static class PuzzleValidator
 
                 issues.Add(new(
                     IssueSeverity.Warning,
-                    $"The tile at y={row}, x={column} is not part of any sum and will stay empty.",
+                    "The tile is not part of any sum and will stay empty.",
                     position));
             }
         }
